@@ -1,3 +1,16 @@
+> [!NOTE]
+> ## flipper32: a community revival
+>
+> This is a community continuation of **[Sor3nt/Flipper-Zero-ESP32-Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port)**,
+> which its owner has archived. All credit for the port goes to Sor3nt and the original contributors (see the git history).
+>
+> - **v2.1.0** is the first release built from the upstream project's final state. It includes **287 commits made after
+>   v2.0.0 that were never released**, among them several fixes for freezes on the shared SPI bus.
+>   See [Releases](https://github.com/Bacondude117/flipper32/releases).
+> - The built-in OTA updater and the web flasher linked below still point at the original project.
+>   Flash flipper32 releases by hand for now.
+> - Licensed under **GPLv3**, the same as the Flipper Zero firmware this ports. See [LICENSE](LICENSE).
+
 > [!CAUTION]
 > ## 🚨 SECURITY WARNING — DO NOT FLASH "L15Dev" FIRMWARE 🚨
 >
