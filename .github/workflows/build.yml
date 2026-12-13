@@ -181,7 +181,14 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           NOTES=".github/release-notes/${TAG}.md"
-          if [ -f "$NOTES" ]; then
+          # The release may already exist if it was created on github.com
+          # (which also creates the tag). Then just attach the files.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/*.zip --clobber
+            if [ -f "$NOTES" ]; then
+              gh release edit "$TAG" --title "$TAG" --notes-file "$NOTES"
+            fi
+          elif [ -f "$NOTES" ]; then
             gh release create "$TAG" release/*.zip --title "$TAG" --notes-file "$NOTES"
           else
             gh release create "$TAG" release/*.zip --title "$TAG" --generate-notes
