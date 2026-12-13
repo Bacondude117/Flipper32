@@ -9,6 +9,7 @@
 #include <freertos/task.h>
 #include <esp_http_client.h>
 #include <esp_heap_caps.h>
+#include <toolbox/fw_version.h>
 
 #define SD_UPDATE_TAG "WlanSdUpdate"
 // sdcard/-Ordner wird unter dieser Basis gespiegelt veröffentlicht.
@@ -195,7 +196,9 @@ static bool sd_update_is_up_to_date(void) {
     }
     sd_update_trim(remote);
     sd_update_trim(local);
-    return remote[0] != '\0' && strcmp(remote, local) == 0;
+    // Older-or-equal remote counts as up to date: never replace newer SD files
+    // with an older release's.
+    return remote[0] != '\0' && fw_version_cmp(remote, local) <= 0;
 }
 
 // Legt /ext/a/b rekursiv an (ohne den finalen Dateinamen).
