@@ -150,8 +150,11 @@ static void fw_check_task(void* arg) {
     // falls ein Release-Binary eine abweichende einkompilierte Version traegt.
     bool have_local = fw_ota_marker_read(local, sizeof(local));
 
-    bool up_to_date = remote[0] != '\0' && (strcmp(remote, FURI_ESP32_VERSION) == 0 ||
-                                            (have_local && strcmp(remote, local) == 0));
+    // Only offer versions newer than what's running, so a server that still
+    // publishes an older release can't downgrade the device.
+    bool up_to_date = remote[0] != '\0' &&
+                      (fw_version_cmp(remote, FURI_ESP32_VERSION) <= 0 ||
+                       (have_local && strcmp(remote, local) == 0));
 
     u->phase = up_to_date ? FwUpdateUpToDate : FwUpdateAvailable;
     fw_finish(u);

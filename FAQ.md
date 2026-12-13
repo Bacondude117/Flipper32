@@ -1,4 +1,4 @@
-**All information here are valid for Firmware >= 2.0.0, if you are using an older version you need to update the firmware first via WebFlasher!**
+Everything here applies to firmware 2.0.0 and newer. On an older version, flash a current release first.
 
 # FAQ
 ## Common issues
@@ -18,10 +18,10 @@
 > The firmware needs the contents of `sdcard.zip` on the SD card. You can get them there in several ways.
 
 **SD card reader on your PC**
-> Download `sdcard.zip` from the releases page (https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases) and extract it to the **root** of the SD card.
+> Download `sdcard.zip` from the [releases page](https://github.com/Bacondude117/flipper32/releases) and extract it to the **root** of the SD card.
 
 **On the device**
-> Go to *Settings → Update Firmware*. This updates the firmware to the latest version **and** copies all required files to the SD card. The device needs a WiFi connection for this.
+> *Settings → Update Firmware* still checks the original project's server. From 2.1.0 on it won't install anything older than what you have, so it won't help here. Use one of the other methods.
 
 **qT-Embed / qFlipper**
 > Open the file manager, go to *SD Card* and copy the contents of `sdcard.zip` there.
@@ -50,12 +50,11 @@
 
 
 ## Updating the firmware
-There are three ways:
-* **On the device:** *Settings → Update Firmware* (needs WiFi). Updates the firmware and the SD card files.
-* **qT-Embed:** https://github.com/Sor3nt/qT-Embed — connect the device and press *Update*. The firmware is uploaded over USB and installed by the device. *Install from file* flashes a local `furi_esp32.bin`.
-* **Web flasher:** https://sor3nt.github.io/interface.html — flashes bootloader, partition table and firmware over USB in the browser (Chrome or Edge). Use this for the first installation or when the device does not boot anymore. If the device is not detected, hold the BOOT button while plugging it in.
+* **Release zip:** download your board's zip from [Releases](https://github.com/Bacondude117/flipper32/releases), unzip it and run `flash_linux.sh` or `flash_windows.bat`. This writes bootloader, partition table and firmware, so it also fixes a device that won't boot. If the device is not detected, hold the BOOT button while plugging it in.
+* **qT-Embed:** [Sor3nt/qT-Embed](https://github.com/Sor3nt/qT-Embed). *Install from file* flashes the `furi_esp32.bin` from a release zip over USB. Don't use its *Update* button: it fetches the last upstream release (2.0.0) and would downgrade you.
+* **Launcher (dual-boot):** install `furi_esp32.bin` through Launcher. Don't run the flash scripts, they overwrite Launcher.
 
-> If qT-Embed shows *Full flash* instead of *Update*, your device still uses the old single-app partition layout. Run *Full flash* once (or use the web flasher); after that regular OTA updates work.
+> If qT-Embed shows *Full flash* instead of *Update*, the device still uses the old single-app partition layout. Flash a release zip once to switch to the OTA layout.
 
 
 ## Firmware Offsets
@@ -65,7 +64,6 @@ There are three ways:
 
 
 ## Resources
-* Firmware: https://github.com/Sor3nt/Flipper-Zero-ESP32-Port
+* Firmware and releases: https://github.com/Bacondude117/flipper32
+* Original project (archived): https://github.com/Sor3nt/Flipper-Zero-ESP32-Port
 * qT-Embed: https://github.com/Sor3nt/qT-Embed
-* Web flasher: https://sor3nt.github.io/interface.html
-* Releases / `sdcard.zip` / BIN Files: https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases
