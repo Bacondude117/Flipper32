@@ -84,6 +84,15 @@ fi
 BOOTLOADER="$DIR/bootloader/bootloader.bin"
 PARTITIONS="$DIR/partition_table/partition-table.bin"
 FIRMWARE="$DIR/furi_esp32.bin"
+# Boards with two OTA slots ship the initial otadata. Writing it makes the
+# device boot the slot we just flashed, even if a previous WiFi update had
+# switched it to the other slot.
+OTADATA="$DIR/ota_data_initial.bin"
+OTADATA_OFFSET="__OTADATA_OFFSET__"
+OTADATA_ARGS=()
+if [[ -n "$OTADATA_OFFSET" && -f "$OTADATA" ]]; then
+    OTADATA_ARGS=("$OTADATA_OFFSET" "$OTADATA")
+fi
 
 [[ -f "$BOOTLOADER" ]] || die "Missing bootloader: $BOOTLOADER"
 [[ -f "$PARTITIONS" ]] || die "Missing partition table: $PARTITIONS"
@@ -103,6 +112,7 @@ echo ""
 info "Bootloader      @ 0x00000  $BOOTLOADER"
 info "Partition table @ 0x08000  $PARTITIONS"
 info "Firmware        @ 0x10000  $FIRMWARE"
+[[ ${#OTADATA_ARGS[@]} -gt 0 ]] && info "OTA data        @ $OTADATA_OFFSET $OTADATA"
 echo ""
 
 # ---- flash ------------------------------------------------------------------
@@ -120,7 +130,8 @@ $ESPTOOL \
         --flash_size  "$FLASH_SIZE" \
         0x00000 "$BOOTLOADER" \
         0x08000 "$PARTITIONS" \
-        0x10000 "$FIRMWARE"
+        0x10000 "$FIRMWARE" \
+        ${OTADATA_ARGS[@]+"${OTADATA_ARGS[@]}"}
 
 echo ""
 ok "Flash complete!  __BOARD_NAME__ is booting."

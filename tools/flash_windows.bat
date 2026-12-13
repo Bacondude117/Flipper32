@@ -77,6 +77,13 @@ exit /b 1
 set "BOOTLOADER=%DIR%\bootloader\bootloader.bin"
 set "PARTITIONS=%DIR%\partition_table\partition-table.bin"
 set "FIRMWARE=%DIR%\furi_esp32.bin"
+:: Two-slot boards ship the initial otadata so the device boots the slot we flash.
+set "OTADATA=%DIR%\ota_data_initial.bin"
+set "OTADATA_OFFSET=__OTADATA_OFFSET__"
+set "OTADATA_ARGS="
+set "HAVE_OTADATA=0"
+if not "%OTADATA_OFFSET%"=="" if exist "%OTADATA%" set "HAVE_OTADATA=1"
+if "%HAVE_OTADATA%"=="1" set OTADATA_ARGS=%OTADATA_OFFSET% "%OTADATA%"
 
 if not exist "%BOOTLOADER%" (
     echo [ERROR] Missing bootloader:       %BOOTLOADER%
@@ -105,6 +112,7 @@ echo.
 echo   Bootloader      @ 0x00000  %BOOTLOADER%
 echo   Partition table @ 0x08000  %PARTITIONS%
 echo   Firmware        @ 0x10000  %FIRMWARE%
+if "%HAVE_OTADATA%"=="1" echo   OTA data        @ %OTADATA_OFFSET% %OTADATA%
 echo.
 
 :: ---- flash -----------------------------------------------------------------
@@ -120,7 +128,7 @@ echo.
         --flash_size  %FLASH_SIZE% ^
         0x00000 "%BOOTLOADER%" ^
         0x08000 "%PARTITIONS%" ^
-        0x10000 "%FIRMWARE%"
+        0x10000 "%FIRMWARE%" %OTADATA_ARGS%
 
 if %ERRORLEVEL% neq 0 (
     echo.

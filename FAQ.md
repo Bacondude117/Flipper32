@@ -61,6 +61,7 @@ Everything here applies to firmware 2.0.0 and newer. On an older version, flash 
 * 0x0: Bootloader (bootloader.bin)
 * 0x8000: Partition table (partition-table.bin)
 * 0x10000: Firmware (furi_esp32.bin)
+* 0xBF0000: OTA data (ota_data_initial.bin), on boards with two firmware slots. Write it when flashing by hand, or a device that used the WiFi updater keeps booting its old slot.
 
 
 ## Resources

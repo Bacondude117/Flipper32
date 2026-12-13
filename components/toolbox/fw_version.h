@@ -5,7 +5,7 @@
 #define FURI_ESP32_PROJECT_NAME   "Flipper-Zero-ESP32-Port"
 #define FURI_ESP32_PROJECT_AUTHOR "by Sor3nt"
 
-#define FURI_ESP32_VERSION      "2.1.0"
+#define FURI_ESP32_VERSION      "2.1.1"
 #define FURI_ESP32_VERSION_NAME "Revival"
 #define FURI_ESP32_VERSION_FULL FURI_ESP32_VERSION " - " FURI_ESP32_VERSION_NAME
 /* Compare dotted version strings numerically ("2.10.0" > "2.9.1").

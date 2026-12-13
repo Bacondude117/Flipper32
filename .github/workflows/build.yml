@@ -121,11 +121,21 @@ jobs:
             cp "$BUILD/flash_project_args" "$STAGE/flash_args.txt"
           fi
 
+          # Initial otadata (two-slot OTA layouts only), at the offset the build chose
+          OTADATA_OFFSET=""
+          if [ -f "$BUILD/flash_project_args" ] && [ -f "$BUILD/ota_data_initial.bin" ]; then
+            OTADATA_OFFSET=$(awk '$2 == "ota_data_initial.bin" {print $1}' "$BUILD/flash_project_args")
+          fi
+          if [ -n "$OTADATA_OFFSET" ]; then
+            cp "$BUILD/ota_data_initial.bin" "$STAGE/ota_data_initial.bin"
+          fi
+
           # Generate board-specific flash scripts by substituting template placeholders
           sed \
             -e "s/__BOARD_NAME__/${BOARD}/g" \
             -e "s/__CHIP__/${CHIP}/g"         \
             -e "s/__FLASH_SIZE__/${FLASH_SIZE}/g" \
+            -e "s/__OTADATA_OFFSET__/${OTADATA_OFFSET}/g" \
             tools/flash_linux.sh > "$STAGE/flash_linux.sh"
           chmod +x "$STAGE/flash_linux.sh"
 
@@ -133,6 +143,7 @@ jobs:
             -e "s/__BOARD_NAME__/${BOARD}/g" \
             -e "s/__CHIP__/${CHIP}/g"         \
             -e "s/__FLASH_SIZE__/${FLASH_SIZE}/g" \
+            -e "s/__OTADATA_OFFSET__/${OTADATA_OFFSET}/g" \
             tools/flash_windows.bat > "$STAGE/flash_windows.bat"
 
           echo ""
