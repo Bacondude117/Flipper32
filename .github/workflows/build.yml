@@ -297,8 +297,11 @@ jobs:
       - name: Build update site
         run: |
           # Layout read by Update Firmware (see FW_UPDATE_BASE_URL in fw_version.h):
-          #   release/<BOARD_ID>/latest/{version.txt,furi_esp32.bin}
+          #   release/fw/<BOARD_ID>/latest/{version.txt,furi_esp32.bin}  (2.1.6+)
           #   release/sd/latest/{version.txt,files.txt,<sdcard files>}
+          #   release/<BOARD_ID>/latest/version.txt = 0.0.0, no firmware:
+          #     read by 2.1.3-2.1.5, which would flash another firmware's
+          #     slot under Launcher. Never offer them an update.
           VERSION=$(sed -n 's/^#define FURI_ESP32_VERSION *"\([^"]*\)".*/\1/p' components/toolbox/fw_version.h)
           declare -A BOARD_IDS=(
             [flipper-lilygo-t-embed-cc1101]=t-embed
@@ -310,10 +313,13 @@ jobs:
             name="$(basename "$d")"
             id="${BOARD_IDS[$name]:-}"
             if [ -z "$id" ]; then echo "::error::No BOARD_ID mapping for $name"; exit 1; fi
-            out="site/release/$id/latest"
+            out="site/release/fw/$id/latest"
             mkdir -p "$out"
             cp "$d/furi_esp32.bin" "$out/furi_esp32.bin"
             printf '%s' "$VERSION" > "$out/version.txt"
+            legacy="site/release/$id/latest"
+            mkdir -p "$legacy"
+            printf '0.0.0' > "$legacy/version.txt"
           done
           mkdir -p site/release/sd/latest
           cp -r sdcard/. site/release/sd/latest/

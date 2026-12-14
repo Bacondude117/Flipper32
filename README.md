@@ -12,7 +12,7 @@ flipper32 continues [Flipper-Zero-ESP32-Port](https://github.com/Sor3nt/Flipper-
 ## Status
 
 - **v2.1.0** is built from the last upstream commit. It includes the 287 commits merged after v2.0.0 that never got a release, among them fixes for freezes on the shared SPI bus.
-- From 2.1.3, *Settings → Update Firmware* updates from this fork: it syncs the SD card, then flashes. When started from Launcher it only downloads the firmware to `update/furi_esp32.bin` on the SD card; install that from Launcher. Older versions still check the upstream server, so install 2.1.3 by hand once. The original web flasher still points upstream.
+- From 2.1.6, *Settings → Update Firmware* updates from this fork: it syncs the SD card, then flashes. When started from Launcher it only downloads the firmware to `update/furi_esp32.bin` on the SD card; install that from Launcher. Older versions can't self-update (2.1.3–2.1.5 could overwrite another firmware under Launcher), so install 2.1.6 by hand once. The original web flasher still points upstream.
 
 ## Boards
 
