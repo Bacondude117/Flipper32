@@ -219,6 +219,7 @@ jobs:
 
       - name: Package release assets
         run: |
+          python3 buildSD.py
           mkdir -p release
           for d in dist/*/; do
             name="$(basename "$d")"
@@ -256,3 +257,68 @@ jobs:
           else
             gh release create "$TAG" release/*.zip release/*.bin --target "$GITHUB_SHA" --title "$TAG" --generate-notes
           fi
+
+      - name: Build update site
+        run: |
+          # Layout read by Update Firmware (see FW_UPDATE_BASE_URL in fw_version.h):
+          #   release/<BOARD_ID>/latest/{version.txt,furi_esp32.bin}
+          #   release/sd/latest/{version.txt,files.txt,<sdcard files>}
+          VERSION=$(sed -n 's/^#define FURI_ESP32_VERSION *"\([^"]*\)".*/\1/p' components/toolbox/fw_version.h)
+          declare -A BOARD_IDS=(
+            [flipper-lilygo-t-embed-cc1101]=t-embed
+            [flipper-esp32s3-generic]=esp32s3_generic
+            [flipper-fatalcore]=fatalcore
+            [flipper-waveshare-c6-1.9]=waveshare_c6_1.9
+          )
+          for d in dist/*/; do
+            name="$(basename "$d")"
+            id="${BOARD_IDS[$name]:-}"
+            if [ -z "$id" ]; then echo "::error::No BOARD_ID mapping for $name"; exit 1; fi
+            out="site/release/$id/latest"
+            mkdir -p "$out"
+            cp "$d/furi_esp32.bin" "$out/furi_esp32.bin"
+            printf '%s' "$VERSION" > "$out/version.txt"
+          done
+          mkdir -p site/release/sd/latest
+          cp -r sdcard/. site/release/sd/latest/
+          touch site/.nojekyll
+          du -sh site; find site -maxdepth 3 -type d
+
+      - name: Upload update site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  pages:
+    name: Publish update site
+    needs: release
+    if: always() && needs.release.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Check the site address matches the firmware
+        run: |
+          BASE=$(sed -n 's/^#define FW_UPDATE_BASE_URL *"\([^"]*\)".*/\1/p' components/toolbox/fw_version.h)
+          EXPECTED="${BASE%/release}"
+          ACTUAL="${{ steps.pages.outputs.base_url }}"
+          echo "Pages base URL: $ACTUAL"
+          if [ "${ACTUAL%/}" != "$EXPECTED" ]; then
+            echo "::error::Pages is at $ACTUAL but FW_UPDATE_BASE_URL expects $EXPECTED"
+            exit 1
+          fi
+
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v5

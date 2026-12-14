@@ -18,7 +18,7 @@
 
 /* ---- Board metadata ---- */
 #define BOARD_NAME        "LilyGo T-Embed CC1101"
-/* Kurz-ID = Release-Ordner unter https://sor3nt.github.io/release/<BOARD_ID>/latest */
+/* Short ID = release folder under FW_UPDATE_BASE_URL/<BOARD_ID>/latest */
 #define BOARD_ID          "t-embed"
 /* The ported apps (FAPs) are supported on this board; see furi_hal_board_supports_ported_apps(). */
 #define BOARD_PORTED_APPS_SUPPORTED 1

@@ -4,18 +4,17 @@
 
 #include <esp_system.h> // esp_restart
 
-// Kombiniertes Update (Menüpunkt "Update"): prüft ZUERST die Firmware
-// (wlan_fw_update, OTA von SD), DANACH die SD-Dateien (wlan_sd_update,
-// Delta-Sync). Ein Firmware-Flash rebootet sofort — die SD-Phase läuft daher
-// nur, wenn KEIN FW-Update ansteht (bzw. der User es überspringt); nach einem
-// FW-Flash+Reboot erreicht der nächste "Update"-Aufruf direkt die SD-Phase,
-// weil die FW dann als aktuell erkannt wird (Marker /ext/.fw_version).
+// Combined update: check the firmware first (wlan_fw_update), then sync the SD
+// card files (wlan_sd_update, delta sync). Flashing reboots right away, so when
+// a firmware update is installed the SD sync runs just before the flash. One
+// "Update" brings both up to date.
 
 typedef enum {
     UpdCheckingFw = 0,
     UpdConfirmFwDownload,
     UpdFwDownloading,
     UpdConfirmFwInstall,
+    UpdSdBeforeFlash, // SD sync after "Install", flash follows
     UpdFwFlashing,
     UpdFwDone,
     UpdSdRunning,
@@ -236,9 +235,10 @@ bool wlan_app_scene_fw_update_on_event(void* context, SceneManagerEvent event) {
             upd_show_fw_progress(app, "Downloading");
             consumed = true;
         } else if(event.event == WlanAppCustomEventFwUpdateInstall) {
-            upd_set_state(app, UpdFwFlashing);
-            wlan_fw_update_flash_start(app->fw_update);
-            upd_show_fw_progress(app, "Installing");
+            // Sync the SD card first; the flash reboots immediately.
+            upd_set_state(app, UpdSdBeforeFlash);
+            wlan_sd_update_start(app->sd_update);
+            upd_show_sd_progress(app, "Checking Version");
             consumed = true;
         }
     } else if(event.type == SceneManagerEventTypeTick) {
@@ -265,6 +265,20 @@ bool wlan_app_scene_fw_update_on_event(void* context, SceneManagerEvent event) {
             } else if(ph == FwUpdateError) {
                 upd_set_state(app, UpdError);
                 upd_show_error(app, wlan_fw_update_get_error(app->fw_update));
+            }
+        } else if(st == UpdSdBeforeFlash) {
+            WlanSdUpdatePhase ph = wlan_sd_update_get_phase(app->sd_update);
+            if(ph == WlanSdUpdateChecking) {
+                upd_show_sd_progress(app, "Checking Version");
+            } else if(ph == WlanSdUpdateDownloading || ph == WlanSdUpdateExtracting) {
+                upd_show_sd_progress(app, "Sync Files");
+            } else if(ph == WlanSdUpdateUpToDate || ph == WlanSdUpdateDone) {
+                upd_set_state(app, UpdFwFlashing);
+                wlan_fw_update_flash_start(app->fw_update);
+                upd_show_fw_progress(app, "Installing");
+            } else if(ph == WlanSdUpdateError) {
+                upd_set_state(app, UpdError);
+                upd_show_error(app, wlan_sd_update_get_error(app->sd_update));
             }
         } else if(st == UpdFwFlashing) {
             FwUpdatePhase ph = wlan_fw_update_get_phase(app->fw_update);

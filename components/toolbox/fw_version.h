@@ -5,9 +5,14 @@
 #define FURI_ESP32_PROJECT_NAME   "Flipper-Zero-ESP32-Port"
 #define FURI_ESP32_PROJECT_AUTHOR "by Sor3nt"
 
-#define FURI_ESP32_VERSION      "2.1.2"
+#define FURI_ESP32_VERSION      "2.1.3"
 #define FURI_ESP32_VERSION_NAME "Revival"
 #define FURI_ESP32_VERSION_FULL FURI_ESP32_VERSION " - " FURI_ESP32_VERSION_NAME
+
+/* Where Update Firmware looks for new releases (published to GitHub Pages by
+ * CI). Firmware: <base>/<BOARD_ID>/latest/{version.txt,furi_esp32.bin}.
+ * SD card:  <base>/sd/latest/{version.txt,files.txt,<files>}. */
+#define FW_UPDATE_BASE_URL "https://bacondude117.github.io/Flipper32/release"
 /* Compare dotted version strings numerically ("2.10.0" > "2.9.1").
  * Returns <0, 0 or >0 like strcmp. Missing parts count as 0 and any
  * suffix after the numbers ("2.1.0-rc1") is ignored. */

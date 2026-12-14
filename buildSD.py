@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
-"""Erzeugt sdcard/files.txt — ein Manifest für den "Update SD"-Delta-Sync.
+"""Write sdcard/files.txt, the manifest for the on-device SD sync.
 
-Läuft über den lokalen sdcard/-Ordner und schreibt pro Datei eine Zeile:
+One line per file: <sha256hex> <size> <relpath>
 
-    <sha256hex> <size> <relpfad>
-
-Das Gerät lädt dieses Manifest (bei Versions-Mismatch), vergleicht jede
-Datei per SHA256 mit der lokalen Kopie auf der SD-Karte und lädt nur
-neue/geänderte Dateien einzeln nach (statt der kompletten sdcard.zip).
-
-Der sdcard/-Ordner wird gespiegelt unter
-https://sor3nt.github.io/release/t-embed/latest/ veröffentlicht, d.h. eine
-Datei `apps/foo.fap` ist erreichbar unter
-https://sor3nt.github.io/release/t-embed/latest/apps/foo.fap
+The device compares each entry with its SD card and downloads only new or
+changed files. CI publishes sdcard/ to
+https://bacondude117.github.io/Flipper32/release/sd/latest/
+so apps/foo.fap is fetched from .../sd/latest/apps/foo.fap.
 """
 
 import hashlib
