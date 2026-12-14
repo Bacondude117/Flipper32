@@ -27,6 +27,7 @@ CHECKS = [
     'plus_sd_recovery/usb_exit_run.py',
     'menu_nav/run.py',
     'sd_update_url/run.py',
+    'sd_update_plan/run.py',
 ]
 
 

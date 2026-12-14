@@ -40,3 +40,22 @@ static inline bool
     out[pos] = '\0';
     return true;
 }
+
+typedef enum {
+    SdPlanSkip, /* unchanged since the last completed sync */
+    SdPlanFetch, /* new or changed: download it */
+    SdPlanCheckSize, /* no saved manifest: compare the size on the card */
+} SdPlan;
+
+/**
+ * Decide what to do with one remote manifest entry. With a saved manifest
+ * (/ext/files.txt) this needs no SD access, so unchanged files cost nothing.
+ *
+ * @param have_local  a saved manifest was loaded
+ * @param local_sha   the entry's hash in the saved manifest, or NULL
+ * @param want_sha    the entry's hash in the remote manifest
+ */
+static inline SdPlan sd_update_plan(bool have_local, const char* local_sha, const char* want_sha) {
+    if(!have_local) return SdPlanCheckSize;
+    return (local_sha && strcmp(local_sha, want_sha) == 0) ? SdPlanSkip : SdPlanFetch;
+}

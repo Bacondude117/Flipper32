@@ -472,12 +472,22 @@ static void sd_update_save_manifest(Storage* storage, const char* data, size_t l
     storage_file_free(f);
 }
 
+// Copy the next manifest line into line (cut to fit) and advance *cur.
+static void sd_update_next_line(const char** cur, char* line, size_t sz) {
+    const char* nl = strchr(*cur, '\n');
+    size_t ln = nl ? (size_t)(nl - *cur) : strlen(*cur);
+    if(ln >= sz) ln = sz - 1;
+    memcpy(line, *cur, ln);
+    line[ln] = '\0';
+    *cur = nl ? nl + 1 : *cur + strlen(*cur);
+}
+
 // Delta-Sync: vergleicht das (frische) Remote-Manifest mit dem zuletzt
 // gespeicherten lokalen /ext/files.txt; lädt nur neue/geänderte Dateien.
 static bool sd_update_sync(WlanSdUpdate* u, const char* manifest, size_t mlen) {
-    uint32_t total = sd_update_count_lines(manifest);
-    uint32_t done = 0;
-    u->total_files = total;
+    // Upper bound on the line count (a last line without '\n' counts too).
+    uint32_t total = sd_update_count_lines(manifest) + 1;
+    u->total_files = 0;
     u->done_files = 0;
 
     Storage* storage = furi_record_open(RECORD_STORAGE);
@@ -489,53 +499,84 @@ static bool sd_update_sync(WlanSdUpdate* u, const char* manifest, size_t mlen) {
     bool have_local =
         sd_update_load_local_manifest(storage, &lbuf, &lentries, &lcount);
 
-    esp_http_client_config_t cfg;
-    sd_update_http_cfg(&cfg, SD_UPDATE_BASE_URL "/files.txt");
-    esp_http_client_handle_t client = esp_http_client_init(&cfg);
+    uint8_t* need = sd_malloc(total);
+    if(!need) {
+        if(lentries) free(lentries);
+        if(lbuf) free(lbuf);
+        furi_record_close(RECORD_STORAGE);
+        sd_update_fail(u, "Out of memory");
+        return false;
+    }
+    memset(need, 0, total);
 
-    bool ok = (client != NULL);
-    const char* cur = manifest;
+    // Pass 1: decide which files to fetch. With a saved manifest this is done
+    // in memory, so unchanged files are not touched on the card at all. Files
+    // deleted by hand are not restored then; delete /ext/files.txt to force a
+    // full check.
+    sd_update_set_file(u, "Checking files");
     char line[300];
+    const char* cur = manifest;
+    uint32_t to_fetch = 0;
+    for(uint32_t i = 0; *cur && i < total && !u->cancel; i++) {
+        sd_update_next_line(&cur, line, sizeof(line));
+        const char *want_sha, *rel;
+        uint64_t want_size = 0;
+        if(!sd_update_parse_line(line, &want_sha, &want_size, &rel)) continue;
+        char dest[256];
+        if(!sd_update_safe_dest(rel, dest, sizeof(dest))) continue;
+
+        const char* lsha = have_local ? sd_manifest_lookup(lentries, lcount, rel) : NULL;
+        SdPlan plan = sd_update_plan(have_local, lsha, want_sha);
+        if(plan == SdPlanCheckSize) {
+            // First run without a saved manifest: a file with the right size
+            // counts as current (no hashing, so it stays fast).
+            FileInfo fi;
+            bool same = storage_common_stat(storage, dest, &fi) == FSE_OK &&
+                        fi.size == want_size;
+            plan = same ? SdPlanSkip : SdPlanFetch;
+            u->percent = (uint8_t)((uint64_t)(i + 1) * 100u / total);
+        }
+        if(plan == SdPlanFetch) {
+            need[i] = 1;
+            to_fetch++;
+        }
+    }
+    FURI_LOG_I(SD_UPDATE_TAG, "%lu file(s) to fetch", (unsigned long)to_fetch);
+    u->total_files = to_fetch;
+    u->percent = 0;
+
+    // Pass 2: download only those files.
+    bool ok = !u->cancel;
+    esp_http_client_handle_t client = NULL;
+    if(ok && to_fetch) {
+        esp_http_client_config_t cfg;
+        sd_update_http_cfg(&cfg, SD_UPDATE_BASE_URL "/files.txt");
+        client = esp_http_client_init(&cfg);
+        ok = (client != NULL);
+    }
+
+    uint32_t done = 0;
     uint32_t skipped = 0;     // Dateien, die nicht geladen werden konnten
     bool transient_fail = false; // mind. ein NICHT-4xx-Fehler (Netz/Abbruch)
+    cur = manifest;
 
-    while(ok && *cur) {
+    for(uint32_t i = 0; ok && *cur && i < total; i++) {
         if(u->cancel) {
             ok = false;
             break;
         }
-        const char* nl = strchr(cur, '\n');
-        size_t ln = nl ? (size_t)(nl - cur) : strlen(cur);
-        if(ln >= sizeof(line)) ln = sizeof(line) - 1;
-        memcpy(line, cur, ln);
-        line[ln] = '\0';
-        cur = nl ? nl + 1 : cur + strlen(cur);
-
-        done++;
-        u->done_files = done;
-        u->percent = (uint8_t)((uint64_t)done * 100u / total);
+        sd_update_next_line(&cur, line, sizeof(line));
+        if(!need[i]) continue;
 
         const char *want_sha, *rel;
         uint64_t want_size = 0;
         if(!sd_update_parse_line(line, &want_sha, &want_size, &rel)) continue;
-
         char dest[256];
         if(!sd_update_safe_dest(rel, dest, sizeof(dest))) continue;
 
-        bool need = true;
-        FileInfo fi;
-        bool exists = storage_common_stat(storage, dest, &fi) == FSE_OK;
-        const char* lsha = have_local ? sd_manifest_lookup(lentries, lcount, rel) : NULL;
-        if(lsha && exists && strcmp(lsha, want_sha) == 0) {
-            need = false; // laut lokalem Manifest unverändert
-        } else if(!have_local && exists && fi.size == want_size) {
-            // Erstlauf ohne lokales Manifest: vorhandene Datei mit passender
-            // Größe als aktuell annehmen (kein Hashing → schnell). Nach dem
-            // Lauf wird das Manifest persistiert → danach exakter SHA-Diff.
-            need = false;
-        }
-
-        if(!need) continue;
+        done++;
+        u->done_files = done;
+        u->percent = (uint8_t)((uint64_t)done * 100u / to_fetch);
 
         sd_update_set_file(u, rel);
         u->speed_kbps = 0;
@@ -571,6 +612,7 @@ static bool sd_update_sync(WlanSdUpdate* u, const char* manifest, size_t mlen) {
     }
 
     if(client) esp_http_client_cleanup(client);
+    free(need);
     if(lentries) free(lentries);
     if(lbuf) free(lbuf);
 

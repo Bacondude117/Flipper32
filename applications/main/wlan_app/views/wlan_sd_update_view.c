@@ -35,10 +35,13 @@ static void wlan_sd_update_view_draw_callback(Canvas* canvas, void* _model) {
         canvas, 64, 27, AlignCenter, AlignBottom, m->status[0] ? m->status : "");
 
     // Fortschrittsbalken volle Breite + "<n>/<max>"-Text.
-    char ptxt[24];
-    snprintf(
-        ptxt, sizeof(ptxt), "%lu/%lu",
-        (unsigned long)m->done, (unsigned long)m->total);
+    // Before the file list is known (total 0) the bar shows no count.
+    char ptxt[24] = "";
+    if(m->total) {
+        snprintf(
+            ptxt, sizeof(ptxt), "%lu/%lu",
+            (unsigned long)m->done, (unsigned long)m->total);
+    }
     float p = m->percent > 100 ? 1.0f : (float)m->percent / 100.0f;
     elements_progress_bar_with_text(canvas, 4, 32, 120, p, ptxt);
 
