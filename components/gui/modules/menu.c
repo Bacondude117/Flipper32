@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "menu_nav.h"
 
 #include "../elements.h"
 #include "../icon_animation_i.h"
@@ -13,6 +14,7 @@
 #include <momentum_settings.h>
 #include <m-array.h>
 #include <saved_struct.h>
+#include <boards/board.h>
 
 /* Centered/aligned scrollable text line, using the port's _str helper
  * (same parameters as Momentum's elements_scrollable_text_line_centered). */
@@ -38,7 +40,22 @@ static void menu_text_line_centered(
 
 #define MENU_STYLE_SETTINGS_PATH "/int/.menu.settings"
 #define MENU_STYLE_SETTINGS_MAGIC (0x4D)
-#define MENU_STYLE_SETTINGS_VER (1)
+/* Version 2: the Momentum styles reordered MenuStyle (Wii and Dsi swapped
+ * places), so version 1 files are converted on load. */
+#define MENU_STYLE_SETTINGS_VER    (2)
+#define MENU_STYLE_SETTINGS_VER_V1 (1)
+
+_Static_assert(MenuStyleList == MENU_NAV_STYLE_LIST, "menu_nav.h out of sync");
+_Static_assert(MenuStyleWii == MENU_NAV_STYLE_WII, "menu_nav.h out of sync");
+_Static_assert(MenuStyleDsi == MENU_NAV_STYLE_DSI, "menu_nav.h out of sync");
+_Static_assert(MenuStyleCount == MENU_NAV_STYLE_COUNT, "menu_nav.h out of sync");
+
+/* A rotary wheel only produces Up/Down; a D-pad has both axes. */
+#if defined(BOARD_INPUT_DPAD) && BOARD_INPUT_DPAD
+#define MENU_SINGLE_AXIS_INPUT false
+#else
+#define MENU_SINGLE_AXIS_INPUT true
+#endif
 
 #define LOCK_SCREEN_SETTINGS_PATH "/int/.lock.screen"
 #define LOCK_SCREEN_SETTINGS_MAGIC (0x4C)
@@ -58,6 +75,24 @@ static void menu_style_load(void) {
                      MENU_STYLE_SETTINGS_MAGIC,
                      MENU_STYLE_SETTINGS_VER) &&
                  ((int)loaded >= 0) && ((int)loaded < (int)MenuStyleCount);
+    if(!valid && saved_struct_load(
+                     MENU_STYLE_SETTINGS_PATH,
+                     &loaded,
+                     sizeof(loaded),
+                     MENU_STYLE_SETTINGS_MAGIC,
+                     MENU_STYLE_SETTINGS_VER_V1)) {
+        int migrated = menu_nav_style_from_v1((int)loaded);
+        if(migrated >= 0) {
+            loaded = (MenuStyle)migrated;
+            valid = true;
+            saved_struct_save(
+                MENU_STYLE_SETTINGS_PATH,
+                &loaded,
+                sizeof(loaded),
+                MENU_STYLE_SETTINGS_MAGIC,
+                MENU_STYLE_SETTINGS_VER);
+        }
+    }
     FURI_CRITICAL_ENTER();
     if(!g_menu_style_loaded && valid) g_menu_style = loaded;
     g_menu_style_loaded = true;
@@ -916,11 +951,7 @@ static void menu_process_up(Menu* menu) {
                 }
                 break;
             case MenuStyleWii:
-                if(position % 2 || (position == count - 1 && count % 2)) {
-                    position--;
-                } else {
-                    position++;
-                }
+                position = menu_nav_wii_vertical(position, count, true, MENU_SINGLE_AXIS_INPUT);
                 break;
             default:
                 break;
@@ -951,11 +982,7 @@ static void menu_process_down(Menu* menu) {
                 }
                 break;
             case MenuStyleWii:
-                if(position % 2 || (position == count - 1 && count % 2)) {
-                    position--;
-                } else {
-                    position++;
-                }
+                position = menu_nav_wii_vertical(position, count, false, MENU_SINGLE_AXIS_INPUT);
                 break;
             default:
                 break;
