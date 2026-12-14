@@ -29,6 +29,7 @@ CHECKS = [
     'sd_update_url/run.py',
     'sd_update_plan/run.py',
     'crash_record/run.py',
+    'fw_ota_layout/run.py',
 ]
 
 

@@ -21,7 +21,7 @@ Everything here applies to firmware 2.0.0 and newer. On an older version, flash 
 > Download `sdcard.zip` from the [releases page](https://github.com/Bacondude117/flipper32/releases) and extract it to the **root** of the SD card.
 
 **On the device**
-> On 2.1.3 or newer, *Settings → Update Firmware* also syncs the SD card, downloading only new or changed files. Older versions check the original project's server, so use one of the other methods.
+> On 2.1.3 or newer, *Settings → Update Firmware* also syncs the SD card, downloading only new or changed files. If you boot through Launcher, it saves the firmware to `update/furi_esp32.bin` on the card instead of flashing it; install that file from Launcher. Older versions check the original project's server, so use one of the other methods.
 
 **qT-Embed / qFlipper**
 > Open the file manager, go to *SD Card* and copy the contents of `sdcard.zip` there.

@@ -1,4 +1,5 @@
 #include "fw_ota.h"
+#include "fw_ota_layout.h"
 
 #include <furi.h>
 #include <storage/storage.h>
@@ -146,12 +147,36 @@ FwOtaImageStatus fw_ota_inspect_image(const char* path, FwOtaImageInfo* out) {
     return status;
 }
 
+bool fw_ota_self_update_supported(void) {
+    FwOtaAppPart apps[8];
+    size_t n = 0;
+    esp_partition_iterator_t it =
+        esp_partition_find(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_ANY, NULL);
+    for(; it; it = esp_partition_next(it)) {
+        const esp_partition_t* p = esp_partition_get(it);
+        if(n == sizeof(apps) / sizeof(apps[0])) {
+            n++; /* too many: cannot be our table */
+            break;
+        }
+        apps[n].subtype = p->subtype;
+        apps[n].label = p->label;
+        n++;
+    }
+    esp_partition_iterator_release(it);
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    return fw_ota_layout_is_own(apps, n, running ? running->label : NULL);
+}
+
 bool fw_ota_flash_file(
     const char* path,
     FwOtaProgressCb progress,
     void* progress_ctx,
     char* err,
     size_t err_size) {
+    if(!fw_ota_self_update_supported()) {
+        fw_ota_set_err(err, err_size, "Booted by Launcher");
+        return false;
+    }
     const esp_partition_t* next = esp_ota_get_next_update_partition(NULL);
     if(!next) {
         fw_ota_set_err(err, err_size, "OTA not supported (no ota slot)");
