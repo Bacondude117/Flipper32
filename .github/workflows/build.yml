@@ -184,6 +184,13 @@ jobs:
             (cd "$d" && zip -qr "$GITHUB_WORKSPACE/release/${name}.zip" .)
           done
           (cd sdcard && zip -qr "$GITHUB_WORKSPACE/release/sdcard.zip" .)
+          # Bare app images for Launcher and qT-Embed "Install from file".
+          # furi_esp32.bin keeps upstream's name and is the T-Embed CC1101 build.
+          for d in dist/*/; do
+            name="$(basename "$d")"
+            cp "$d/furi_esp32.bin" "release/${name}.bin"
+          done
+          cp dist/flipper-lilygo-t-embed-cc1101/furi_esp32.bin release/furi_esp32.bin
           ls -lh release
 
       - name: Create release
@@ -195,12 +202,12 @@ jobs:
           # The release may already exist if it was created on github.com
           # (which also creates the tag). Then just attach the files.
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/*.zip --clobber
+            gh release upload "$TAG" release/*.zip release/*.bin --clobber
             if [ -f "$NOTES" ]; then
               gh release edit "$TAG" --title "$TAG" --notes-file "$NOTES"
             fi
           elif [ -f "$NOTES" ]; then
-            gh release create "$TAG" release/*.zip --title "$TAG" --notes-file "$NOTES"
+            gh release create "$TAG" release/*.zip release/*.bin --title "$TAG" --notes-file "$NOTES"
           else
-            gh release create "$TAG" release/*.zip --title "$TAG" --generate-notes
+            gh release create "$TAG" release/*.zip release/*.bin --title "$TAG" --generate-notes
           fi
