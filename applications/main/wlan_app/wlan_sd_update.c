@@ -10,10 +10,12 @@
 #include <esp_http_client.h>
 #include <esp_heap_caps.h>
 #include <toolbox/fw_version.h>
+#include "sd_update_url.h"
 
 #define SD_UPDATE_TAG "WlanSdUpdate"
-// sdcard/-Ordner wird unter dieser Basis gespiegelt veröffentlicht.
-#define SD_UPDATE_BASE_URL "https://sor3nt.github.io/release/t-embed/latest"
+// The repo's sdcard/ folder is mirrored here by CI on every release. It's the
+// same for all boards.
+#define SD_UPDATE_BASE_URL FW_UPDATE_BASE_URL "/sd/latest"
 #define SD_UPDATE_VERSION_URL SD_UPDATE_BASE_URL "/version.txt"
 #define SD_UPDATE_FILES_URL SD_UPDATE_BASE_URL "/files.txt"
 #define SD_UPDATE_LOCAL_VERSION "/ext/version.txt"
@@ -538,8 +540,12 @@ static bool sd_update_sync(WlanSdUpdate* u, const char* manifest, size_t mlen) {
         sd_update_set_file(u, rel);
         u->speed_kbps = 0;
 
-        char url[400];
-        snprintf(url, sizeof(url), "%s/%s", SD_UPDATE_BASE_URL, rel);
+        char url[512];
+        if(!sd_update_build_url(url, sizeof(url), SD_UPDATE_BASE_URL, rel)) {
+            FURI_LOG_W(SD_UPDATE_TAG, "skip (path too long): %s", rel);
+            skipped++;
+            continue;
+        }
         FURI_LOG_I(SD_UPDATE_TAG, "fetch %s", rel);
         bool not_found = false;
         if(!sd_update_download_file(u, client, storage, url, dest, &not_found)) {

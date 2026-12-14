@@ -28,8 +28,8 @@ static void loading_draw_callback(Canvas* canvas, void* _model) {
     uint8_t x = canvas_width(canvas) / 2 - 24 / 2;
     uint8_t y = canvas_height(canvas) / 2 - 24 / 2;
 
-    canvas_draw_icon(canvas, x, y, &A_Loading_24);
-
+    /* Only the animation: drawing A_Loading_24 as a static icon first left
+     * frame 0 under every later frame (two hourglasses while it rotates). */
     canvas_draw_icon_animation(canvas, x, y, model->icon);
 }
 

@@ -13,11 +13,11 @@
 #include <fw_ota/fw_ota.h>
 
 #define FW_UPDATE_TAG "WlanFwUpdate"
-// OTA-Update-URL: per default der Autor (sor3nt), ueberschreibbar ueber
-// BOARD_FW_OTA_URL in board_*.h (z.B. eigene GitHub-Pages). Erwartet
-// version.txt und furi_esp32.bin unter <base>/latest/.
+// Each board gets its own release folder, so a board is never offered another
+// board's firmware. Expects version.txt and furi_esp32.bin under <base>/latest/.
+// A board can still override the whole URL with BOARD_FW_OTA_URL.
 #ifndef BOARD_FW_OTA_URL
-#define BOARD_FW_OTA_URL "https://sor3nt.github.io/release/t-embed"
+#define BOARD_FW_OTA_URL FW_UPDATE_BASE_URL "/" BOARD_ID
 #endif
 #define FW_BASE_URL BOARD_FW_OTA_URL "/latest"
 #define FW_VERSION_URL FW_BASE_URL "/version.txt"
