@@ -95,10 +95,10 @@ static void about_draw_callback(Canvas* canvas, void* context) {
     canvas_set_font(canvas, FontKeyboard);
     if(g_state.frame % 8 < 4) {
         canvas_draw_str_aligned(
-            canvas, 64, 18, AlignCenter, AlignBottom, ">>>=================<<<");
+            canvas, 64, 18, AlignCenter, AlignBottom, ">>>===============<<<");
     } else {
         canvas_draw_str_aligned(
-            canvas, 64, 18, AlignCenter, AlignBottom, ">>>======[TPP]======<<<");
+            canvas, 64, 18, AlignCenter, AlignBottom, ">>>=====[TPP]=====<<<");
     }
 
     // Draw credits region (clip area)
@@ -146,10 +146,10 @@ static void about_draw_callback(Canvas* canvas, void* context) {
     canvas_set_font(canvas, FontKeyboard);
     if(g_state.frame % 8 < 4) {
         canvas_draw_str_aligned(
-            canvas, 64, 18, AlignCenter, AlignBottom, ">>>=================<<<");
+            canvas, 64, 18, AlignCenter, AlignBottom, ">>>===============<<<");
     } else {
         canvas_draw_str_aligned(
-            canvas, 64, 18, AlignCenter, AlignBottom, ">>>======[TPP]======<<<");
+            canvas, 64, 18, AlignCenter, AlignBottom, ">>>=====[TPP]=====<<<");
     }
 
     // Redraw static in header area

@@ -1,4 +1,5 @@
 #include "version.h"
+#include "fw_version.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -17,12 +18,12 @@ struct Version {
 
 static Version firmware_version = {
     .git_hash = "esp32-dev",
-    .git_branch = "esp32-port",
+    .git_branch = "main",
     .git_branch_num = "0",
     .build_date = __DATE__,
-    .version = "1.4.3",
+    .version = FURI_ESP32_VERSION,
     .custom_name = NULL,
-    .firmware_origin = "ESP32 Port",
+    .firmware_origin = "Flipper32",
     .git_origin = "local",
     .target = 32,
     .dirty_flag = true,

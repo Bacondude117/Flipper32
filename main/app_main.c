@@ -1,3 +1,4 @@
+#include "crash_log.h"
 #include <furi.h>
 #include <furi_hal.h>
 #include <flipper.h>
@@ -140,6 +141,7 @@ void app_main(void) {
             ESP_LOGW(TAG, "Supply brownout reset detected");
         }
     }
+    const esp_reset_reason_t boot_reset_reason = esp_reset_reason();
 #if CONFIG_T_EMBED_PLUS_SD_RECOVERY
     ESP_LOGI(TAG, "Plus SD recovery 1.3.2");
 #endif
@@ -174,6 +176,8 @@ void app_main(void) {
     for(size_t i = 0; i < FLIPPER_ON_SYSTEM_START_COUNT; i++) {
         FLIPPER_ON_SYSTEM_START[i]();
     }
+
+    crash_log_on_boot(boot_reset_reason);
 
     ESP_LOGI(TAG, "All services started, entering background...");
 

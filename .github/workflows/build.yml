@@ -99,6 +99,34 @@ jobs:
           source ~/esp/esp-idf/export.sh
           bash ./build.sh --board ${{ matrix.board.script_key }} --build-only
 
+      - name: Build SD card apps
+        # Every app in applications_user/, built against this firmware, so the
+        # SD card in a release always matches it. Also catches apps that no
+        # longer compile.
+        if: matrix.board.script_key == 't_embed'
+        run: |
+          source ~/esp/esp-idf/export.sh
+          python3 -m pip install -q pillow
+          tools/build_sd_apps.sh
+
+      - name: Upload SD card apps
+        if: matrix.board.script_key == 't_embed'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sd-apps
+          path: |
+            sdcard/apps/**/*.fap
+            sdcard/apps_assets/*/plugins/*.fal
+          retention-days: 30
+
+      - name: Upload ELF
+        # For decoding crash.log backtraces (addr2line), attached to releases.
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.board.artifact_name }}-elf
+          path: ${{ matrix.board.build_dir }}/furi_esp32.elf
+          retention-days: 30
+
       - name: Package artifacts
         run: |
           BOARD="${{ matrix.board.name }}"
@@ -219,8 +247,16 @@ jobs:
 
       - name: Package release assets
         run: |
+          # Not board images: SD apps go onto the card, ELFs become *-elf.zip.
+          mkdir -p extra release
+          mv dist/sd-apps extra/
+          for d in dist/*-elf/; do
+            name="$(basename "$d")"
+            mv "$d" "extra/$name"
+            (cd "extra/$name" && zip -q "$GITHUB_WORKSPACE/release/${name}.zip" furi_esp32.elf)
+          done
+          cp -r extra/sd-apps/. sdcard/
           python3 buildSD.py
-          mkdir -p release
           for d in dist/*/; do
             name="$(basename "$d")"
             (cd "$d" && zip -qr "$GITHUB_WORKSPACE/release/${name}.zip" .)

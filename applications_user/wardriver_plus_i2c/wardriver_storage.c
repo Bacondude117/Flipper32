@@ -75,7 +75,7 @@ bool wardriver_log_record(WardriverLog* l,const WardriverNetwork* n) {
         l->file=storage_file_alloc(l->storage);
         l->opened=l->file && storage_file_open(l->file,l->path,FSAM_WRITE,FSOM_CREATE_NEW);
         l->ok=l->opened && append(l,
-            "WigleWifi-1.6,appRelease=1.5.1,model=T-Embed-CC1101-Plus,release=Sor3nt,device=ESP32-S3,display=Wardriver,board=T-Embed,brand=LILYGO,star=Sol,body=3,subBody=0\n"
+            "WigleWifi-1.6,appRelease=1.5.1,model=T-Embed-CC1101-Plus,release=Flipper32,device=ESP32-S3,display=Wardriver,board=T-Embed,brand=LILYGO,star=Sol,body=3,subBody=0\n"
             "MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type\n");
     }
     if(l->ok) l->ok=append(l,row);

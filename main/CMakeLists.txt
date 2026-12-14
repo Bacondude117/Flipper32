@@ -37,13 +37,16 @@ if(NOT ESP32_FAM_GENERATE_RESULT EQUAL 0)
 endif()
 
 idf_component_register(
-    SRCS "app_main.c" "${ESP32_FAM_REGISTRY_C}"
+    SRCS "app_main.c" "crash_log.c" "${ESP32_FAM_REGISTRY_C}"
     INCLUDE_DIRS "."
-    REQUIRES furi furi_hal input notification gui locale storage loader desktop btshim wifi app_update fw_ota libsmb2 espressif__mdns
+    REQUIRES furi furi_hal input notification gui locale storage loader desktop btshim wifi app_update fw_ota libsmb2 espressif__mdns toolbox esp_timer
     LDFRAGMENTS "main.lf"
 )
 
 if(NOT CMAKE_SCRIPT_MODE_FILE)
+    # crash_log.c records panics before the normal panic handler runs.
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
+
     include("${ESP32_FAM_PORTED_CMAKE}")
 
     add_dependencies(${COMPONENT_LIB} esp32_fam_stage_assets)

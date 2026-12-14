@@ -155,13 +155,14 @@ static void texas_holdem_draw(Canvas* canvas, void* context) {
     canvas_draw_str_aligned(canvas, 119, 60, AlignRight, AlignBottom, player_text);
 
     if(app->player_folded) {
+        /* Left of centre: the chip count is right-aligned on this row. */
         canvas_draw_str_aligned(
             canvas,
-            64,
+            55,
             59,
             AlignCenter,
             AlignBottom,
-            "YOU FOLDED - OK");
+            "FOLDED - OK");
     } else {
         draw_card(canvas, 51, 47, "Q", 'C', false);
         draw_card(canvas, 65, 47, "J", 'S', false);

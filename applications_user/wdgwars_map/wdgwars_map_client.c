@@ -57,14 +57,14 @@ static bool valid_path(WdgMapService service,const char* p) {
 static void transfer(void* context) {
     Transfer* t=context; WdgMapHttpRequest* r=t->request;
     if(interrupted(t)) return;
-    if(!wlan_hal_is_connected()) { result(r,WdgMapClientOffline,"Connect Sor3nt Wi-Fi; offline map ready"); return; }
+    if(!wlan_hal_is_connected()) { result(r,WdgMapClientOffline,"Connect Wi-Fi; offline map ready"); return; }
     esp_http_client_config_t cfg={
         .url=t->url,.method=HTTP_METHOD_GET,.transport_type=HTTP_TRANSPORT_OVER_SSL,
         /* Overpass allows a 20-second server query; do not abandon it at 5s. */
         .timeout_ms=r->service==WdgMapServiceOverpass?25000:10000,.buffer_size=2048,.buffer_size_tx=2048,
         .crt_bundle_attach=esp_crt_bundle_attach,.skip_cert_common_name_check=false,
         .disable_auto_redirect=true,.keep_alive_enable=false,
-        .auth_type=HTTP_AUTH_TYPE_NONE,.user_agent="Sor3nt-WDG-Map/1.2 (ESP32; personal viewport)",
+        .auth_type=HTTP_AUTH_TYPE_NONE,.user_agent="Flipper32-WDG-Map/1.2 (ESP32; personal viewport)",
         .event_handler=event,.user_data=t,
     };
     esp_http_client_handle_t http=esp_http_client_init(&cfg);
