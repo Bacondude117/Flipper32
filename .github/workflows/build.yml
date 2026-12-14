@@ -159,10 +159,51 @@ jobs:
           path: artifact_staging/
           retention-days: 30
 
+  version:
+    name: Check for a new version
+    # On main, publish a release when the firmware version has no tag yet and
+    # release notes for it exist. Tag pushes still release as before.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Read version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^#define FURI_ESP32_VERSION *"\([^"]*\)".*/\1/p' components/toolbox/fw_version.h)
+          if [ -z "$VERSION" ]; then
+            echo "::error::FURI_ESP32_VERSION not found in fw_version.h"; exit 1
+          fi
+          SD_VERSION=$(tr -d '[:space:]' < sdcard/version.txt)
+          if [ "$SD_VERSION" != "$VERSION" ]; then
+            echo "::error::sdcard/version.txt ($SD_VERSION) does not match the firmware version ($VERSION)"; exit 1
+          fi
+          TAG="v$VERSION"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "$TAG already exists, nothing to release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif [ ! -f ".github/release-notes/$TAG.md" ]; then
+            echo "::warning::$TAG has no release notes (.github/release-notes/$TAG.md), not releasing"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Will release $TAG"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
     name: Publish GitHub Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, version]
+    if: >-
+      always() && needs.build.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') || needs.version.outputs.release == 'true')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -197,7 +238,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ needs.version.outputs.tag }}"
+          fi
           NOTES=".github/release-notes/${TAG}.md"
           # The release may already exist if it was created on github.com
           # (which also creates the tag). Then just attach the files.
@@ -207,7 +252,7 @@ jobs:
               gh release edit "$TAG" --title "$TAG" --notes-file "$NOTES"
             fi
           elif [ -f "$NOTES" ]; then
-            gh release create "$TAG" release/*.zip release/*.bin --title "$TAG" --notes-file "$NOTES"
+            gh release create "$TAG" release/*.zip release/*.bin --target "$GITHUB_SHA" --title "$TAG" --notes-file "$NOTES"
           else
-            gh release create "$TAG" release/*.zip release/*.bin --title "$TAG" --generate-notes
+            gh release create "$TAG" release/*.zip release/*.bin --target "$GITHUB_SHA" --title "$TAG" --generate-notes
           fi

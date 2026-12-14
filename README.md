@@ -70,7 +70,7 @@ source ~/esp/esp-idf/export.sh
 - DIY board: edit `Pinout.txt`, then run `./build_diy.sh`
 - FAPs: `./buildFap.sh applications/main/my_app` (build the firmware first)
 
-To make a release, push a `vX.Y.Z` tag. CI builds the boards and publishes the release, using `.github/release-notes/<tag>.md` as the notes if that file exists.
+To make a release, bump `FURI_ESP32_VERSION` in `components/toolbox/fw_version.h` and `sdcard/version.txt`, regenerate `sdcard/files.txt` with `python3 buildSD.py`, and add `.github/release-notes/vX.Y.Z.md`. When that lands on `main`, CI builds the boards and publishes the release. Pushing a `vX.Y.Z` tag also works.
 
 ## How the port works
 
