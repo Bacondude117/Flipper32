@@ -49,7 +49,7 @@ static void transfer(void* context) {
     Transfer* t=context; WardWigleUpload* job=t->job;
     bool wdg=job->service==WardUploadWdgWars;
     if(cancelled(t)) return;
-    if(!wlan_hal_is_connected()) { strcpy(job->result,"Connect Sor3nt Wi-Fi first"); return; }
+    if(!wlan_hal_is_connected()) { strcpy(job->result,"Connect Wi-Fi first"); return; }
     esp_http_client_config_t cfg={
         .url=wdg?WDG_URL:WIGLE_URL,.method=HTTP_METHOD_POST,.transport_type=HTTP_TRANSPORT_OVER_SSL,
         .timeout_ms=10000,.buffer_size=2048,.buffer_size_tx=1024,
@@ -57,7 +57,7 @@ static void transfer(void* context) {
         .disable_auto_redirect=true,.keep_alive_enable=false,
         .username=wdg?NULL:job->credentials.name,.password=wdg?NULL:job->credentials.token,
         .auth_type=wdg?HTTP_AUTH_TYPE_NONE:HTTP_AUTH_TYPE_BASIC,
-        .user_agent="Sor3nt-Wardriver/1.5",
+        .user_agent="Flipper32-Wardriver/1.5",
     };
     t->http=esp_http_client_init(&cfg);
     if(!t->http) { strcpy(job->result,"HTTP allocation failed"); return; }
@@ -156,7 +156,7 @@ void wardriver_wigle_upload(WardWigleUpload* job) {
         strcpy(job->result,"Set API Name and API Token"); return;
     }
     if(!wardriver_wigle_path_valid(job->path)) { strcpy(job->result,"Select a wardrive WiGLE CSV"); return; }
-    if(!wlan_hal_is_connected()) { strcpy(job->result,"Connect Sor3nt Wi-Fi first"); return; }
+    if(!wlan_hal_is_connected()) { strcpy(job->result,"Connect Wi-Fi first"); return; }
     Transfer* t=calloc(1,sizeof(*t)); if(!t) { strcpy(job->result,"Not enough upload memory"); return; }
     t->job=job; t->deadline=esp_timer_get_time()+(wdg?600LL:180LL)*1000000;
     Storage* s=furi_record_open(RECORD_STORAGE);

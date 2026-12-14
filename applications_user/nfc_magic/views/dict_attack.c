@@ -28,7 +28,7 @@ static void dict_attack_draw_callback(Canvas* canvas, void* model) {
     if(!m->card_detected) {
         canvas_set_font(canvas, FontPrimary);
         canvas_draw_str_aligned(
-            canvas, 64, 4, AlignCenter, AlignTop, "Hold the tag to the Flipper!");
+            canvas, 64, 4, AlignCenter, AlignTop, "Hold tag to the Flipper!");
         canvas_set_font(canvas, FontSecondary);
         elements_multiline_text_aligned(
             canvas, 64, 23, AlignCenter, AlignTop, "Make sure the tag is\npositioned correctly.");

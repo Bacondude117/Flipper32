@@ -16,13 +16,6 @@ static void wlan_sd_update_view_draw_callback(Canvas* canvas, void* _model) {
     WlanSdUpdateViewModel* m = _model;
     canvas_clear(canvas);
 
-    // Kopfzeile: Speed links, Titel zentriert.
-    canvas_set_font(canvas, FontSecondary);
-    if(m->speed_kbps > 0) {
-        char sbuf[16];
-        snprintf(sbuf, sizeof(sbuf), "%lu kB/s", (unsigned long)m->speed_kbps);
-        canvas_draw_str_aligned(canvas, 2, 10, AlignLeft, AlignBottom, sbuf);
-    }
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str_aligned(canvas, 64, 10, AlignCenter, AlignBottom, "SD UPDATE");
 
@@ -54,6 +47,14 @@ static void wlan_sd_update_view_draw_callback(Canvas* canvas, void* _model) {
 
     // Normaler Button links (ausgelöst durch UP-Taste).
     elements_button_left(canvas, "Cancel");
+
+    // Speed bottom right, beside Cancel (in the header it ran into the title).
+    if(m->speed_kbps > 0) {
+        char sbuf[16];
+        snprintf(sbuf, sizeof(sbuf), "%lu kB/s", (unsigned long)m->speed_kbps);
+        canvas_set_font(canvas, FontSecondary);
+        canvas_draw_str_aligned(canvas, 126, 63, AlignRight, AlignBottom, sbuf);
+    }
 }
 
 static bool wlan_sd_update_view_input_callback(InputEvent* event, void* context) {

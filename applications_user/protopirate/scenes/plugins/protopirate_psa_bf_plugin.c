@@ -140,7 +140,7 @@ static void show_bf_progress(void* app) {
             widget, 62, 22, AlignLeft, AlignTop, FontSecondary, "60 seconds");
     } else {
         widget_add_string_element(
-            widget, 62, 0, AlignLeft, AlignTop, FontPrimary, "Bruteforcing...");
+            widget, 59, 0, AlignLeft, AlignTop, FontPrimary, "Bruteforcing...");
     }
 
     FuriString* pct_str =

@@ -45,8 +45,10 @@ static void captured_draw(Canvas* canvas, void* model) {
         furi_string_free(s);
     }
 
+    // The full path (/ext/wifi/evil_portal) is wider than the screen and ran
+    // into the Back button, so only say where it went.
     canvas_set_font(canvas, FontSecondary);
-    canvas_draw_str(canvas, 2, 53, "Saved to /ext/wifi/evil_portal");
+    canvas_draw_str_aligned(canvas, 126, 62, AlignRight, AlignBottom, "Saved to SD");
 
     elements_button_left(canvas, "Back");
 }

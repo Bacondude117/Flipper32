@@ -1,6 +1,6 @@
 WALKIE TALKIE 1.2 — WIRELESSPI NATIVE RX2 EXPERIMENTAL PORT
 
-Target: LilyGo T-Embed CC1101/Plus, SOR3NT Native Tools with PCM speaker exports.
+Target: LilyGo T-Embed CC1101/Plus, Native Tools with PCM speaker exports.
 Not an STM32 Flipper Zero FAP. Not validated against Momentum or other builds.
 
 INSTALL

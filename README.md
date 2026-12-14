@@ -68,7 +68,7 @@ source ~/esp/esp-idf/export.sh
 - `build.sh` boards: `t_embed`, `esp32s3`, `fatalcore`, `paradoxt`, `waveshare_c6` (1.9), `waveshare_c6_1.47`
 - ThorChimera, ThorMini, M5Stick S3 and Cardputer ADV: `python winbuild.py build --board <name>` (also the way to build on Windows)
 - DIY board: edit `Pinout.txt`, then run `./build_diy.sh`
-- FAPs: `./buildFap.sh applications/main/my_app` (build the firmware first)
+- FAPs: `./buildFap.sh applications/main/my_app` (build the firmware first). `tools/build_sd_apps.sh` rebuilds every app in `applications_user/` into `sdcard/`; CI does this for each release.
 
 To make a release, bump `FURI_ESP32_VERSION` in `components/toolbox/fw_version.h` and `sdcard/version.txt`, regenerate `sdcard/files.txt` with `python3 buildSD.py`, and add `.github/release-notes/vX.Y.Z.md`. When that lands on `main`, CI builds the boards and publishes the release. Pushing a `vX.Y.Z` tag also works.
 

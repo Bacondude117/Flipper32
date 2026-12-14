@@ -92,9 +92,9 @@ void subghz_view_tpms_info_set_values(
 static const struct {
     uint8_t x, y, w, h;
 } field_boxes[SubGhzViewTpmsFieldCount] = {
-    [SubGhzViewTpmsFieldPressure] = {0, 14, 70, 30},
-    [SubGhzViewTpmsFieldTemperature] = {73, 14, 55, 14},
-    [SubGhzViewTpmsFieldId] = {73, 31, 55, 13},
+    [SubGhzViewTpmsFieldPressure] = {0, 14, 62, 30},
+    [SubGhzViewTpmsFieldTemperature] = {65, 14, 63, 14},
+    [SubGhzViewTpmsFieldId] = {65, 31, 63, 13},
     [SubGhzViewTpmsFieldBattery] = {0, 46, 60, 12},
 };
 
@@ -111,28 +111,29 @@ static void subghz_view_tpms_info_draw(Canvas* canvas, SubGhzViewTpmsInfoModel* 
     canvas_draw_line(canvas, 0, 11, 128, 11);
 
     // Big pressure box (left)
-    elements_bold_rounded_frame(canvas, 0, 14, 70, 30);
+    elements_bold_rounded_frame(canvas, 0, 14, 62, 30);
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 4, 22, "Pressure");
     canvas_set_font(canvas, FontBigNumbers);
     snprintf(buffer, sizeof(buffer), "%2.1f", (double)model->generic->pressure);
-    canvas_draw_str_aligned(canvas, 35, 35, AlignCenter, AlignCenter, buffer);
+    canvas_draw_str_aligned(canvas, 26, 35, AlignCenter, AlignCenter, buffer);
     canvas_set_font(canvas, FontSecondary);
-    canvas_draw_str(canvas, 50, 42, "bar");
+    canvas_draw_str(canvas, 46, 42, "bar");
 
     // Temperature box (right top)
-    elements_bold_rounded_frame(canvas, 73, 14, 55, 14);
+    elements_bold_rounded_frame(canvas, 65, 14, 63, 14);
     canvas_set_font(canvas, FontSecondary);
     snprintf(buffer, sizeof(buffer), "Temp %2.0f", (double)model->generic->temperature);
-    canvas_draw_str(canvas, 77, 23, buffer);
+    canvas_draw_str(canvas, 69, 23, buffer);
     canvas_draw_str(canvas, 121, 23, "C");
     canvas_draw_circle(canvas, 119, 18, 1); // °
 
     // ID box (right bottom)
-    elements_bold_rounded_frame(canvas, 73, 31, 55, 13);
-    canvas_draw_str(canvas, 77, 40, "ID");
+    // Wide enough for a full 8-digit hex ID (it used to run off the screen).
+    elements_bold_rounded_frame(canvas, 65, 31, 63, 13);
+    canvas_draw_str(canvas, 69, 40, "ID");
     snprintf(buffer, sizeof(buffer), "%08lX", (unsigned long)model->generic->id);
-    canvas_draw_str(canvas, 88, 40, buffer);
+    canvas_draw_str_aligned(canvas, 125, 40, AlignRight, AlignBottom, buffer);
 
     // Battery box (bottom-left)
     elements_bold_rounded_frame(canvas, 0, 46, 60, 12);
@@ -154,9 +155,9 @@ static void subghz_view_tpms_info_draw(Canvas* canvas, SubGhzViewTpmsInfoModel* 
         canvas_draw_rframe(canvas, x + 1, y + 1, w - 2, h - 2, 2);
     }
 
-    // Bit-count hint right (below the field grid)
+    // Bit-count hint right (below the field grid, above the Save button)
     snprintf(buffer, sizeof(buffer), "%d bit", model->generic->data_count_bit);
-    canvas_draw_str_aligned(canvas, 128, 55, AlignRight, AlignBottom, buffer);
+    canvas_draw_str_aligned(canvas, 128, 51, AlignRight, AlignBottom, buffer);
 
     // Action button hints along the bottom
     if(model->can_send) {

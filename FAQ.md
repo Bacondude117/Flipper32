@@ -68,3 +68,7 @@ Everything here applies to firmware 2.0.0 and newer. On an older version, flash 
 * Firmware and releases: https://github.com/Bacondude117/flipper32
 * Original project (archived): https://github.com/Sor3nt/Flipper-Zero-ESP32-Port
 * qT-Embed: https://github.com/Sor3nt/qT-Embed
+
+## My device crashed or froze
+
+After a crash or watchdog reset, the next boot adds an entry to `crash.log` in the root of the SD card. It holds the reason and a backtrace. Include it, and what you were doing, when you report the problem. A freeze that never resets leaves no entry.

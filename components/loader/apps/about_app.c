@@ -26,7 +26,7 @@ int32_t about_app(void* p) {
     app->view_dispatcher = view_dispatcher_alloc();
     app->widget = widget_alloc();
 
-    /* Same layout as the stock firmware: project name and author first, then
+    /* Project name, author and origin first, then
      * the device this build runs on, then the firmware version. The device
      * name comes from the board header, so every board shows its own name. */
     widget_add_string_multiline_element(
@@ -46,6 +46,15 @@ int32_t about_app(void* p) {
         AlignTop,
         FontSecondary,
         FURI_ESP32_PROJECT_AUTHOR);
+
+    widget_add_string_multiline_element(
+        app->widget,
+        64,
+        29,
+        AlignCenter,
+        AlignTop,
+        FontSecondary,
+        FURI_ESP32_PROJECT_ORIGIN);
 
     widget_add_string_multiline_element(
         app->widget,
