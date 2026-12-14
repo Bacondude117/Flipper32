@@ -16,8 +16,10 @@
 // Each board gets its own release folder, so a board is never offered another
 // board's firmware. Expects version.txt and furi_esp32.bin under <base>/latest/.
 // A board can still override the whole URL with BOARD_FW_OTA_URL.
+// "/fw/": 2.1.3-2.1.5 read FW_UPDATE_BASE_URL/<board>, which is frozen at
+// 0.0.0 because those versions flash another firmware's slot under Launcher.
 #ifndef BOARD_FW_OTA_URL
-#define BOARD_FW_OTA_URL FW_UPDATE_BASE_URL "/" BOARD_ID
+#define BOARD_FW_OTA_URL FW_UPDATE_BASE_URL "/fw/" BOARD_ID
 #endif
 #define FW_BASE_URL BOARD_FW_OTA_URL "/latest"
 #define FW_VERSION_URL FW_BASE_URL "/version.txt"

@@ -66,6 +66,14 @@ const char* fw_ota_image_status_str(FwOtaImageStatus status);
 /** Fortschritts-Callback: bytes_done/bytes_total (wird pro Chunk gerufen). */
 typedef void (*FwOtaProgressCb)(uint32_t bytes_done, uint32_t bytes_total, void* ctx);
 
+/** True only on this firmware's own two-slot partition table. Under a boot
+ *  manager such as bmorcelli's Launcher the "next" OTA slot belongs to another
+ *  firmware, so flashing is refused there (see fw_ota_layout.h). */
+bool fw_ota_self_update_supported(void);
+
+/** Message for the user when self-update is not possible. */
+#define FW_OTA_LAUNCHER_MSG "Install update/furi_esp32.bin from the SD card in Launcher."
+
 /** Flasht die .bin synchron in die inaktive OTA-Partition und setzt sie als
  *  Boot-Partition. Bei Fehler steht der Grund in err (falls != NULL).
  *  NUR aus einem Task mit internem DRAM-Stack aufrufen (siehe oben). */

@@ -1,6 +1,7 @@
 #include "../wlan_app.h"
 #include "../wlan_fw_update.h"
 #include "../wlan_sd_update.h"
+#include <fw_ota/fw_ota.h>
 
 #include <esp_system.h> // esp_restart
 
@@ -192,6 +193,18 @@ static void upd_show_error(WlanApp* app, const char* msg) {
     view_dispatcher_switch_to_view(app->view_dispatcher, WlanAppViewWidget);
 }
 
+// Booted by Launcher: the firmware is downloaded and the SD card synced, but
+// flashing would hit another firmware's slot, so Launcher installs it.
+static void upd_show_launcher(WlanApp* app) {
+    widget_reset(app->widget);
+    widget_add_string_element(
+        app->widget, 64, 12, AlignCenter, AlignBottom, FontPrimary, "Install with Launcher");
+    widget_add_text_box_element(
+        app->widget, 0, 16, 128, 34, AlignCenter, AlignTop, FW_OTA_LAUNCHER_MSG, false);
+    widget_add_button_element(app->widget, GuiButtonTypeRight, "OK", upd_error_ok_cb, app);
+    view_dispatcher_switch_to_view(app->view_dispatcher, WlanAppViewWidget);
+}
+
 // SD-Phase starten (nach FW aktuell oder übersprungen).
 static void upd_start_sd(WlanApp* app) {
     upd_set_state(app, UpdSdRunning);
@@ -272,6 +285,11 @@ bool wlan_app_scene_fw_update_on_event(void* context, SceneManagerEvent event) {
                 upd_show_sd_progress(app, "Checking Version");
             } else if(ph == WlanSdUpdateDownloading || ph == WlanSdUpdateExtracting) {
                 upd_show_sd_progress(app, "Sync Files");
+            } else if(
+                (ph == WlanSdUpdateUpToDate || ph == WlanSdUpdateDone) &&
+                !fw_ota_self_update_supported()) {
+                upd_set_state(app, UpdError);
+                upd_show_launcher(app);
             } else if(ph == WlanSdUpdateUpToDate || ph == WlanSdUpdateDone) {
                 upd_set_state(app, UpdFwFlashing);
                 wlan_fw_update_flash_start(app->fw_update);
