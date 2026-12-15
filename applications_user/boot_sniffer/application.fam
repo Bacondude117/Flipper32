@@ -1,0 +1,14 @@
+App(
+    appid="boot_sniffer",
+    name="Boot Sniffer",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="boot_sniffer_app",
+    requires=["gui"],
+    stack_size=4 * 1024,
+    fap_category="Tools",
+    fap_version="1.0",
+    fap_icon="boot_sniffer_10px.png",
+    fap_description="Shows which nearby 2.4 GHz Wi-Fi networks resist deauth attacks (PMF Required). Detection only.",
+    fap_author="Anthony Lee, Flipper32 port",
+    sources=["*.c"],
+)

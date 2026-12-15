@@ -43,7 +43,7 @@ See the [FAQ](FAQ.md) for SD card problems, logs and update methods.
 ## Features
 
 - **Sub-GHz (CC1101):** receive and decode, raw capture, frequency and spectrum analyzer, transmit, brute force, TPMS decoding, multi-button remotes
-- **Wi-Fi:** scanning, deauth, handshake and PCAP capture, evil portal, beacon spam, network and port scan, SMB browser, a web file manager for the SD card
+- **Wi-Fi:** scanning, deauth, handshake and PCAP capture, evil portal, beacon spam, network and port scan, SMB browser, a web file manager for the SD card, and Boot Sniffer, which shows which networks resist deauth
 - **Bluetooth:** BLE spam, scanners, tracker detection, FindMy beacon emulation, BLE HID
 - **nRF24:** 2.4 GHz spectrum view, jammer, MouseJack
 - **Infrared:** learn, send, universal remotes
@@ -74,7 +74,7 @@ To make a release, bump `FURI_ESP32_VERSION` in `components/toolbox/fw_version.h
 
 ## How the port works
 
-The Flipper firmware's Furi core runs on FreeRTOS with the same thread, record and service APIs, so most apps compile with small changes. The HAL maps the STM32 peripherals to ESP-IDF drivers. The original 128×64 mono framebuffer is scaled 2× onto the color LCD. Encrypted Sub-GHz keystores can't be decrypted because there's no Flipper secure-enclave key; the plain-text `keeloq_mfcodes_user` file still works.
+The Flipper firmware's Furi core runs on FreeRTOS with the same thread, record and service APIs, so most apps compile with small changes. SD card apps can also call ESP-IDF directly for Wi-Fi, ESP-NOW and the GPIO, timer, PWM, ADC, SPI, I2C and RMT drivers; the functions they may use are listed in `components/flipper_application/flipper_application/firmware_api.c`. The HAL maps the STM32 peripherals to ESP-IDF drivers. The original 128×64 mono framebuffer is scaled 2× onto the color LCD. Encrypted Sub-GHz keystores can't be decrypted because there's no Flipper secure-enclave key; the plain-text `keeloq_mfcodes_user` file still works.
 
 ## Credits and license
 
