@@ -112,6 +112,8 @@ COMMON_INCLUDES=(
     -I"$PROJECT_DIR/components/archive"
     -I"$PROJECT_DIR/components/nfc"
     -I"$PROJECT_DIR/components/infrared"
+    -I"$PROJECT_DIR/lib/infrared/worker"
+    -I"$PROJECT_DIR/applications/main"
     -I"$PROJECT_DIR/components/lfrfid"
     -I"$PROJECT_DIR/components/ble_serial"
     -I"$PROJECT_DIR/targets"

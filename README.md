@@ -46,11 +46,12 @@ See the [FAQ](FAQ.md) for SD card problems, logs and update methods.
 - **Wi-Fi:** scanning, deauth, handshake and PCAP capture, evil portal, beacon spam, network and port scan, SMB browser, a web file manager for the SD card, and Boot Sniffer, which shows which networks resist deauth
 - **Bluetooth:** BLE spam, scanners, tracker detection, FindMy beacon emulation, BLE HID
 - **nRF24:** 2.4 GHz spectrum view, jammer, MouseJack
-- **Infrared:** learn, send, universal remotes
-- **NFC (PN532 or ST25R3916):** read, save, emulate and write; MIFARE dictionary attacks; card parsers
+- **Infrared:** learn, send, universal remotes, camera intervalometer
+- **NFC (PN532 or ST25R3916):** read, save, emulate and write; MIFARE dictionary attacks; MFKey nonce recovery; card parsers
 - **USB:** Bad USB, U2F, USB mass storage, qFlipper bridge
 - **Buddy boards:** cheap ESP32s paired over ESP-NOW that capture handshakes for the main device ([`buddy_firmware/`](buddy_firmware/))
-- **Other:** media player with AirPlay, Chromecast and DLNA output; JavaScript apps; Doom and Wolfenstein 3D
+- **Games:** Chess, Solitaire, 2048, Minesweeper, Flappy Bird, Doom, Wolfenstein 3D and more
+- **Tools:** QR and barcode generators, hex viewer, metronome, music player, media player with AirPlay, Chromecast and DLNA output; JavaScript apps
 
 T-Embed extras such as the BW16 module, GPS and Wardriver are covered in [T-EMBED-FEATURES.md](T-EMBED-FEATURES.md), [WIFITE.md](WIFITE.md) and the BW16 guides. SD card contents are listed in [sdcard/README.md](sdcard/README.md).
 

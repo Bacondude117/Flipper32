@@ -15,6 +15,8 @@ This directory is a partial overlay of SD card files to add or replace; it is no
 | `apps/USB/` | `/apps/USB/` | Mouse Click Recorder and PC Monitor USB FAPs. |
 | `apps_assets/fmtx/` | `/apps_assets/fmtx/` | MP3 tracks required by the FMTX FAP. |
 | `apps_assets/proto_pirate/` | `/apps_assets/proto_pirate/` | ProtoPirate plugin FALs, model database, and keystore data. |
+| `apps_assets/barcode_app/` | `/apps_assets/barcode_app/` | Encoding dictionaries required by the Barcode generator. |
+| `apps_assets/music_player/` | `/apps_assets/music_player/` | Example `.fmf` track for the Music Player. |
 | `apps_data/js_app/plugins/js_badusb.fal` | `/apps_data/js_app/plugins/js_badusb.fal` | Updated JavaScript BadUSB plugin; replace the older file at this path. |
 | `asset_packs/` | `/asset_packs/` | 35 animation packs, with their manifests and frame files. Select one in Settings → Interface → Graphics → Asset Pack. |
 | `u2f/assets/` | `/u2f/assets/` | The matching `cert.der` and `cert_key.u2f` pair required to provision U2F. On first use, firmware imports and encrypts the key. |
@@ -32,5 +34,7 @@ The `.fap` files under `apps/` are prebuilt artifacts for external apps added or
 - **FMTX:** Keep the MP3 files in `apps_assets/fmtx/`; the FAP reads its tracks from `/ext/apps_assets/fmtx/`. Without these files, the FAP has no bundled tracks to play.
 - **ProtoPirate:** Replace the older `apps/SubGhz/proto_pirate.fap` with the updated FAP in this repository and copy all of `apps_assets/proto_pirate/`. In your input testing, the older FAP opened but its controls did not work correctly; this updated FAP contains the input adaptation. Keep its asset directory together with it.
 - **JavaScript BadUSB:** Remove the old `/ext/apps_data/js_app/plugins/js_badusb.fal` and copy the updated file from `apps_data/js_app/plugins/js_badusb.fal`. Its JavaScript functionality is unchanged; the adjustment is for compatibility with the USB FAP. No other JS plugin files need to be changed.
+- **Barcode:** Keep the encoding dictionaries in `apps_assets/barcode_app/`; the FAP reads them from `/ext/apps_assets/barcode_app/`. Without them the Code 39/128 and Codabar barcodes cannot be built.
+- **Music Player:** The example track in `apps_assets/music_player/` is optional; the FAP also plays any `.fmf` file selected from the card.
 
 Other ported FAP source and board requirements are summarized in [`docs/ported-faps.md`](../docs/ported-faps.md). U2F provisioning details are in [`applications/main/u2f/README.md`](../applications/main/u2f/README.md).

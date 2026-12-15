@@ -68,3 +68,46 @@ the UART clock; USB: it gates the PHY clock and the host may not re-enumerate, s
 - Marauder: the ESP32 module needs its own 3V3 (the OTG switch of this firmware is only a flag).
 - Building FAPs on Windows needs Pillow for the icons (`pip install pillow`) and a toolchain on PATH; `buildFap.sh` now
   normalises the backslash paths its Python helper prints.
+
+## New in 2.3.0: game and tool ports
+
+Twelve stock Flipper apps, built unchanged except where the STM32 HAL had no ESP32 equivalent. They need only the
+cross-platform Furi/GUI APIs plus, for a few, the hardware unlocked in 2.2.0. No board gate: they run wherever the
+firmware does.
+
+| FAP | SD path | source | author | license |
+|---|---|---|---|---|
+| chess | `apps/Games/` | xtruan flipper-chess (via xMasterX) | Struan Clark (xtruan) | MIT |
+| solitaire | `apps/Games/` | xMasterX base_pack | doofy-dev | MIT |
+| game_2048 | `apps/Games/` | xMasterX base_pack | Eugene Kirzhanov (@eugene-kirzhanov) | MIT |
+| minesweeper_redux | `apps/Games/` | xMasterX base_pack | Alexander Rodriguez | MIT |
+| flappy_bird | `apps/Games/` | xMasterX base_pack | @DroomOne & @xMasterX | GPLv3 |
+| qrcode | `apps/Misc/` | xMasterX non_catalog_apps | Bob Matcuk | MIT |
+| barcode_app | `apps/Misc/` | xMasterX base_pack | @Kingal1337, AzureSky | MIT |
+| hex_viewer | `apps/Misc/` | xMasterX base_pack | @QtRoS | MIT |
+| metronome | `apps/Misc/` | xMasterX base_pack | @panki27 & @xMasterX | GPLv3 |
+| music_player | `apps/Misc/` | good-faps | Flipper Devices | GPLv3 |
+| ir_intervalometer | `apps/Infrared/` | xMasterX apps_source_code | @Nitepone | GPLv3 |
+| mfkey | `apps/NFC/` | good-faps | @noproto | GPLv3 |
+
+Each app keeps its upstream `LICENSE` in `applications_user/<app>/`.
+
+### Port changes
+- **chess** — the SAM speech synth drove an STM32 PWM timer (TIM16) one 8-bit sample at a time. The T-Embed speaker is an
+  I2S codec, so `sam/stm32_sam.cpp` now renders each phrase into a 16-bit PCM buffer (each amplitude held for its sample
+  duration, resampled to the 44.1 kHz I2S rate) and plays it with `furi_hal_speaker_write_pcm`.
+- **solitaire** — `DWT->CYCCNT` (Cortex-M cycle counter, used to seed and pace the win animation) became
+  `esp_cpu_get_cycle_count()`.
+- **barcode_app**, **music_player** — ship `fap_file_assets` to `/ext/apps_assets/<appid>/` (see `sdcard/README.md`).
+
+### APIs unlocked for these (added to `firmware_api.c` in 2.3.0)
+Notification sequences and note messages, `icon_animation_*`, `canvas_draw_glyph`/`canvas_commit`/`canvas_reset`/
+`canvas_set_custom_u8g2_font`, `elements_progress_bar`, `keys_dict_*`, `nfc_util_even_parity8`,
+`memmgr_heap_get_max_free_block`, `value_index_uint32`, `flipper_format_key_exist`, `storage_error_get_desc`,
+`furi_hal_speaker_start`/`_set_volume`, `furi_hal_random_init`, `furi_timer_is_running`, and libm/libc helpers
+(`powf`, `sqrt`, `ceil`, `round`, `roundf`, `sqrtf`, `fmin`, `tanh`, `tanhf`, `strcasestr`, `strlcat`, `strncat`).
+
+### Deferred
+- **uart_terminal** — its RX/TX backend uses the modern `furi_hal_serial_*` API, which this firmware does not have. On the
+  T-Embed CC1101 the UART pads (GPIO43/44) are the NRF24 CE/CSN lines, so a serial shim would have to take the whole
+  external-UART lease chain and could collide with Sub-GHz/NRF24. Left out until it can be tested on hardware.
