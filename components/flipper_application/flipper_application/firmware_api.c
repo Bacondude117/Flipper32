@@ -29,6 +29,20 @@
 #include <furi_hal_i2c.h>
 #include <furi_hal_board_info.h>
 #include <driver/gpio.h>
+/* Wave 1 "unlock" exports: give FAPs direct access to ESP-NOW, extra Wi-Fi
+ * control, high-resolution timers, and the PWM/ADC/SPI/I2C-master/RMT drivers.
+ * These headers are only type/prototype declarations and pull no code in by
+ * themselves; the table entries below are what force the functions to link. */
+#include <esp_wifi.h>
+#include <esp_now.h>
+#include <esp_timer.h>
+#include <driver/ledc.h>
+#include <esp_adc/adc_oneshot.h>
+#include <driver/spi_master.h>
+#include <driver/i2c_master.h>
+#include <driver/rmt_tx.h>
+#include <driver/rmt_rx.h>
+#include <driver/rmt_encoder.h>
 #include <wifi/wlan_hal.h>
 #include <wifi/wifi.h>
 #include <cJSON.h>
@@ -328,6 +342,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x0300bcd5, .address = (uint32_t)subghz_transmitter_free }, /* subghz_transmitter_free */
     { .hash = 0x0307e799, .address = (uint32_t)subghz_transmitter_stop }, /* subghz_transmitter_stop */
     { .hash = 0x031b8511, .address = (uint32_t)subghz_block_generic_deserialize_check_count_bit }, /* subghz_block_generic_deserialize_check_count_bit */
+    { .hash = 0x032452aa, .address = (uint32_t)gpio_uninstall_isr_service }, /* gpio_uninstall_isr_service */
     { .hash = 0x03a2907d, .address = (uint32_t)esp_http_client_set_header }, /* esp_http_client_set_header */
     { .hash = 0x0406a3f5, .address = (uint32_t)gui_remove_view_port }, /* gui_remove_view_port */
     { .hash = 0x043e5019, .address = (uint32_t)&furi_hal_spi_bus_handle_nrf24 }, /* furi_hal_spi_bus_handle_nrf24 */
@@ -358,6 +373,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x086b647c, .address = (uint32_t)mbedtls_ssl_read }, /* mbedtls_ssl_read */
     { .hash = 0x08982387, .address = (uint32_t)__unorddf2 }, /* __unorddf2 */
     { .hash = 0x08d63d78, .address = (uint32_t)flipper_format_file_open_new }, /* flipper_format_file_open_new */
+    { .hash = 0x09136cb1, .address = (uint32_t)spi_device_transmit }, /* spi_device_transmit */
     { .hash = 0x0922fe88, .address = (uint32_t)view_dispatcher_add_view }, /* view_dispatcher_add_view */
     { .hash = 0x0939d78b, .address = (uint32_t)&sequence_set_blue_255 }, /* sequence_set_blue_255 */
     { .hash = 0x093be3cf, .address = (uint32_t)storage_common_remove }, /* storage_common_remove */
@@ -373,6 +389,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x09f02023, .address = (uint32_t)furi_hal_usb_unlock }, /* furi_hal_usb_unlock */
     { .hash = 0x0a55a9de, .address = (uint32_t)furi_hal_infrared_async_tx_set_data_isr_callback }, /* furi_hal_infrared_async_tx_set_data_isr_callback */
     { .hash = 0x0a7cba21, .address = (uint32_t)furi_hal_infrared_async_tx_set_error_callback }, /* furi_hal_infrared_async_tx_set_error_callback */
+    { .hash = 0x0aa22479, .address = (uint32_t)esp_wifi_set_country }, /* esp_wifi_set_country */
     { .hash = 0x0aef2cd5, .address = (uint32_t)furi_hal_i2c_get_owner }, /* furi_hal_i2c_get_owner */
     { .hash = 0x0b2dd07d, .address = (uint32_t)mjs_array_buf_get_ptr }, /* mjs_array_buf_get_ptr */
     { .hash = 0x0b2e586c, .address = (uint32_t)mbedtls_des_free }, /* mbedtls_des_free */
@@ -447,11 +464,13 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x146b9062, .address = (uint32_t)esp_bluedroid_deinit }, /* esp_bluedroid_deinit */
     { .hash = 0x14e4c931, .address = (uint32_t)uart_flush_input }, /* uart_flush_input */
     { .hash = 0x152fa781, .address = (uint32_t)ble_profile_serial_notify_buffer_is_empty }, /* ble_profile_serial_notify_buffer_is_empty */
+    { .hash = 0x1531520b, .address = (uint32_t)spi_bus_initialize }, /* spi_bus_initialize */
     { .hash = 0x156b2bb8, .address = (uint32_t)printf }, /* printf */
     { .hash = 0x15ea5ff1, .address = (uint32_t)mbedtls_ssl_setup }, /* mbedtls_ssl_setup */
     { .hash = 0x15f21db9, .address = (uint32_t)&usb_cdc_single }, /* usb_cdc_single */
     { .hash = 0x1639b3eb, .address = (uint32_t)mbedtls_ssl_write }, /* mbedtls_ssl_write */
     { .hash = 0x16464ad9, .address = (uint32_t)elf_resolve_from_hashtable }, /* elf_resolve_from_hashtable */
+    { .hash = 0x165ec131, .address = (uint32_t)esp_now_register_send_cb }, /* esp_now_register_send_cb */
     { .hash = 0x1688c9d5, .address = (uint32_t)pipe_receive }, /* pipe_receive */
     { .hash = 0x17481073, .address = (uint32_t)furi_hal_crypto_encrypt }, /* furi_hal_crypto_encrypt */
     { .hash = 0x175effcc, .address = (uint32_t)esp_bluedroid_enable }, /* esp_bluedroid_enable */
@@ -464,6 +483,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x187a1895, .address = (uint32_t)furi_string_search_rchar }, /* furi_string_search_rchar */
     { .hash = 0x189502d9, .address = (uint32_t)submenu_get_selected_item }, /* submenu_get_selected_item */
     { .hash = 0x18e46f26, .address = (uint32_t)random }, /* random */
+    { .hash = 0x18eb0606, .address = (uint32_t)gpio_wakeup_enable }, /* gpio_wakeup_enable */
     { .hash = 0x191d9eb3, .address = (uint32_t)scene_manager_handle_custom_event }, /* scene_manager_handle_custom_event */
     { .hash = 0x192c7473, .address = (uint32_t)remove }, /* remove */
     { .hash = 0x192cc41d, .address = (uint32_t)rename }, /* rename */
@@ -479,9 +499,11 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x1adbbd68, .address = (uint32_t)subghz_environment_set_alutech_at_4n_rainbow_table_file_name }, /* subghz_environment_set_alutech_at_4n_rainbow_table_file_name */
     { .hash = 0x1af7372b, .address = (uint32_t)flipper_application_free }, /* flipper_application_free */
     { .hash = 0x1b4bc594, .address = (uint32_t)vfprintf }, /* vfprintf */
+    { .hash = 0x1b4d63f0, .address = (uint32_t)i2c_master_receive }, /* i2c_master_receive */
     { .hash = 0x1b855d58, .address = (uint32_t)setjmp }, /* setjmp */
     { .hash = 0x1b933a44, .address = (uint32_t)esp_netif_get_ip_info }, /* esp_netif_get_ip_info */
     { .hash = 0x1b969e67, .address = (uint32_t)mbedtls_ssl_handshake }, /* mbedtls_ssl_handshake */
+    { .hash = 0x1bf72f1e, .address = (uint32_t)esp_timer_start_once }, /* esp_timer_start_once */
     { .hash = 0x1c270cad, .address = (uint32_t)subghz_receiver_free }, /* subghz_receiver_free */
     { .hash = 0x1c6ce60d, .address = (uint32_t)text_input_get_validator_callback_context }, /* text_input_get_validator_callback_context */
     { .hash = 0x1c793bc3, .address = (uint32_t)sscanf }, /* sscanf */
@@ -535,9 +557,11 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x26f1264d, .address = (uint32_t)furi_message_queue_alloc }, /* furi_message_queue_alloc */
     { .hash = 0x2704b2a5, .address = (uint32_t)flipper_format_update_uint32 }, /* flipper_format_update_uint32 */
     { .hash = 0x278d99f6, .address = (uint32_t)heap_caps_calloc }, /* heap_caps_calloc */
+    { .hash = 0x27a709a9, .address = (uint32_t)spi_device_release_bus }, /* spi_device_release_bus */
     { .hash = 0x27b11240, .address = (uint32_t)mjs_mk_null }, /* mjs_mk_null */
     { .hash = 0x27b22639, .address = (uint32_t)furi_hal_speaker_release }, /* furi_hal_speaker_release */
     { .hash = 0x27b685e7, .address = (uint32_t)&ble_profile_serial }, /* ble_profile_serial */
+    { .hash = 0x27d5b02a, .address = (uint32_t)esp_now_mod_peer }, /* esp_now_mod_peer */
     { .hash = 0x27dcd663, .address = (uint32_t)buffered_file_stream_open }, /* buffered_file_stream_open */
     { .hash = 0x282023ff, .address = (uint32_t)&message_red_255 }, /* message_red_255 */
     { .hash = 0x28210cc5, .address = (uint32_t)furi_message_queue_reset }, /* furi_message_queue_reset */
@@ -553,12 +577,14 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x2a542d82, .address = (uint32_t)furi_hal_infrared_save_tx_output }, /* furi_hal_infrared_save_tx_output */
     { .hash = 0x2aaa426e, .address = (uint32_t)text_input_set_result_callback }, /* text_input_set_result_callback */
     { .hash = 0x2ad352a8, .address = (uint32_t)variable_item_list_set_enter_callback }, /* variable_item_list_set_enter_callback */
+    { .hash = 0x2ade706e, .address = (uint32_t)i2c_master_bus_add_device }, /* i2c_master_bus_add_device */
     { .hash = 0x2b03fe22, .address = (uint32_t)view_dispatcher_set_event_callback_context }, /* view_dispatcher_set_event_callback_context */
     { .hash = 0x2b2da690, .address = (uint32_t)furi_hal_usb_composite_install_for_owner }, /* furi_hal_usb_composite_install_for_owner */
     { .hash = 0x2b64931f, .address = (uint32_t)&I_Unlock_7x8 }, /* I_Unlock_7x8 */
     { .hash = 0x2be2a572, .address = (uint32_t)flipper_format_get_raw_stream }, /* flipper_format_get_raw_stream */
     { .hash = 0x2c940f5a, .address = (uint32_t)text_input_free }, /* text_input_free */
     { .hash = 0x2d1a0a6f, .address = (uint32_t)nfc_device_set_data }, /* nfc_device_set_data */
+    { .hash = 0x2da60dde, .address = (uint32_t)rmt_enable }, /* rmt_enable */
     { .hash = 0x2df5d98e, .address = (uint32_t)plugin_manager_load_single }, /* plugin_manager_load_single */
     { .hash = 0x2e30c31e, .address = (uint32_t)&I_settings }, /* I_settings */
     { .hash = 0x2e42fe69, .address = (uint32_t)furi_hal_power_is_otg_enabled }, /* furi_hal_power_is_otg_enabled */
@@ -588,9 +614,11 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x34ae9bca, .address = (uint32_t)canvas_draw_bitmap }, /* canvas_draw_bitmap */
     { .hash = 0x35257655, .address = (uint32_t)&sequence_display_backlight_off }, /* sequence_display_backlight_off */
     { .hash = 0x358068e2, .address = (uint32_t)widget_add_string_multiline_element }, /* widget_add_string_multiline_element */
+    { .hash = 0x35833ff2, .address = (uint32_t)esp_now_is_peer_exist }, /* esp_now_is_peer_exist */
     { .hash = 0x358932d0, .address = (uint32_t)furi_log_print_format }, /* furi_log_print_format */
     { .hash = 0x3595bd57, .address = (uint32_t)furi_hal_power_disable_otg }, /* furi_hal_power_disable_otg */
     { .hash = 0x35c49b3f, .address = (uint32_t)i2s_del_channel }, /* i2s_del_channel */
+    { .hash = 0x35dc2c19, .address = (uint32_t)adc_oneshot_config_channel }, /* adc_oneshot_config_channel */
     { .hash = 0x35f92c1b, .address = (uint32_t)wlan_hal_survey_status }, /* wlan_hal_survey_status */
     { .hash = 0x36912185, .address = (uint32_t)mjs_mk_boolean }, /* mjs_mk_boolean */
     { .hash = 0x36b7095d, .address = (uint32_t)esp_wifi_scan_get_ap_num }, /* esp_wifi_scan_get_ap_num */
@@ -615,8 +643,10 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x3b2ba133, .address = (uint32_t)subghz_devices_get_by_name }, /* subghz_devices_get_by_name */
     { .hash = 0x3b73a123, .address = (uint32_t)&g_wifi_default_wpa_crypto_funcs }, /* g_wifi_default_wpa_crypto_funcs */
     { .hash = 0x3bc4e1b0, .address = (uint32_t)furi_hal_i2c_get_sniffer_pins }, /* furi_hal_i2c_get_sniffer_pins */
+    { .hash = 0x3c029649, .address = (uint32_t)rmt_transmit }, /* rmt_transmit */
     { .hash = 0x3c3a86eb, .address = (uint32_t)widget_reset }, /* widget_reset */
     { .hash = 0x3c60b980, .address = (uint32_t)canvas_width }, /* canvas_width */
+    { .hash = 0x3c9aca74, .address = (uint32_t)esp_now_unregister_send_cb }, /* esp_now_unregister_send_cb */
     { .hash = 0x3cc7fa55, .address = (uint32_t)&WIFI_EVENT }, /* WIFI_EVENT */
     { .hash = 0x3cc948b7, .address = (uint32_t)datetime_get_days_per_year }, /* datetime_get_days_per_year */
     { .hash = 0x3cf8a3aa, .address = (uint32_t)popup_set_timeout }, /* popup_set_timeout */
@@ -642,6 +672,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x420dff73, .address = (uint32_t)mf_classic_poller_sync_auth }, /* mf_classic_poller_sync_auth */
     { .hash = 0x42170b5d, .address = (uint32_t)mf_classic_poller_sync_read }, /* mf_classic_poller_sync_read */
     { .hash = 0x42200e72, .address = (uint32_t)popup_get_view }, /* popup_get_view */
+    { .hash = 0x4230833f, .address = (uint32_t)i2c_master_transmit }, /* i2c_master_transmit */
     { .hash = 0x42714df3, .address = (uint32_t)furi_hal_power_get_battery_full_capacity }, /* furi_hal_power_get_battery_full_capacity */
     { .hash = 0x4274f145, .address = (uint32_t)dialog_ex_set_left_button_text }, /* dialog_ex_set_left_button_text */
     { .hash = 0x4288e0a0, .address = (uint32_t)furi_hal_subghz_get_rssi }, /* furi_hal_subghz_get_rssi */
@@ -651,6 +682,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x43492935, .address = (uint32_t)esp_netif_init }, /* esp_netif_init */
     { .hash = 0x435ab538, .address = (uint32_t)furi_hal_gpio_reserve }, /* furi_hal_gpio_reserve */
     { .hash = 0x43aa7f43, .address = (uint32_t)furi_hal_spi_acquire }, /* furi_hal_spi_acquire */
+    { .hash = 0x43cbf4fb, .address = (uint32_t)spi_bus_free }, /* spi_bus_free */
     { .hash = 0x43e3a6c1, .address = (uint32_t)subghz_protocol_blocks_get_hash_data }, /* subghz_protocol_blocks_get_hash_data */
     { .hash = 0x4505c17a, .address = (uint32_t)lwip_gethostbyname }, /* lwip_gethostbyname */
     { .hash = 0x4580817e, .address = (uint32_t)uart_driver_delete }, /* uart_driver_delete */
@@ -683,7 +715,9 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x4b40dd0f, .address = (uint32_t)furi_pubsub_unsubscribe }, /* furi_pubsub_unsubscribe */
     { .hash = 0x4b45a060, .address = (uint32_t)__assert_func }, /* __assert_func */
     { .hash = 0x4b64bd4d, .address = (uint32_t)view_dispatcher_remove_view }, /* view_dispatcher_remove_view */
+    { .hash = 0x4b653d8a, .address = (uint32_t)ledc_channel_config }, /* ledc_channel_config */
     { .hash = 0x4bf1912d, .address = (uint32_t)furi_hal_gpio_get_reservation }, /* furi_hal_gpio_get_reservation */
+    { .hash = 0x4c3bc922, .address = (uint32_t)ledc_stop }, /* ledc_stop */
     { .hash = 0x4ce7f80b, .address = (uint32_t)mf_classic_get_sector_by_block }, /* mf_classic_get_sector_by_block */
     { .hash = 0x4d09b22a, .address = (uint32_t)stream_eof }, /* stream_eof */
     { .hash = 0x4d484818, .address = (uint32_t)mjs_get_int }, /* mjs_get_int */
@@ -716,14 +750,18 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x538016fe, .address = (uint32_t)&message_delay_25 }, /* message_delay_25 */
     { .hash = 0x5380175c, .address = (uint32_t)&message_delay_50 }, /* message_delay_50 */
     { .hash = 0x53f6e9c4, .address = (uint32_t)ble_profile_hid_mouse_release }, /* ble_profile_hid_mouse_release */
+    { .hash = 0x5477c8d6, .address = (uint32_t)esp_wifi_set_mac }, /* esp_wifi_set_mac */
+    { .hash = 0x547a28b6, .address = (uint32_t)gpio_set_level }, /* gpio_set_level */
     { .hash = 0x54803eb8, .address = (uint32_t)view_commit_model }, /* view_commit_model */
     { .hash = 0x54fd5631, .address = (uint32_t)subghz_protocol_blocks_crc4 }, /* subghz_protocol_blocks_crc4 */
     { .hash = 0x54fd5635, .address = (uint32_t)subghz_protocol_blocks_crc8 }, /* subghz_protocol_blocks_crc8 */
     { .hash = 0x552ecfcc, .address = (uint32_t)popup_set_icon }, /* popup_set_icon */
     { .hash = 0x5534e1a8, .address = (uint32_t)popup_set_text }, /* popup_set_text */
     { .hash = 0x558f9446, .address = (uint32_t)furi_hal_infrared_async_tx_stop }, /* furi_hal_infrared_async_tx_stop */
+    { .hash = 0x55ec8390, .address = (uint32_t)ledc_fade_func_uninstall }, /* ledc_fade_func_uninstall */
     { .hash = 0x561f708b, .address = (uint32_t)nfc_device_get_uid }, /* nfc_device_get_uid */
     { .hash = 0x568eaf4c, .address = (uint32_t)flipper_format_write_header_cstr }, /* flipper_format_write_header_cstr */
+    { .hash = 0x56bbc23c, .address = (uint32_t)gpio_set_intr_type }, /* gpio_set_intr_type */
     { .hash = 0x575acaf9, .address = (uint32_t)&furi_hal_i2c_handle_external }, /* furi_hal_i2c_handle_external */
     { .hash = 0x57749c72, .address = (uint32_t)dialog_ex_free }, /* dialog_ex_free */
     { .hash = 0x57b6d918, .address = (uint32_t)wlan_hal_is_connected }, /* wlan_hal_is_connected */
@@ -752,12 +790,14 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x5d415ec6, .address = (uint32_t)&message_blink_start_10 }, /* message_blink_start_10 */
     { .hash = 0x5d5c8208, .address = (uint32_t)furi_delay_ms }, /* furi_delay_ms */
     { .hash = 0x5d5c8310, .address = (uint32_t)furi_delay_us }, /* furi_delay_us */
+    { .hash = 0x5db55da5, .address = (uint32_t)i2c_master_probe }, /* i2c_master_probe */
     { .hash = 0x5dd98f20, .address = (uint32_t)subghz_environment_load_keystore }, /* subghz_environment_load_keystore */
     { .hash = 0x5e9fe0fe, .address = (uint32_t)&message_blink_stop }, /* message_blink_stop */
     { .hash = 0x5ee6ee82, .address = (uint32_t)furi_hal_speaker_write_pcm }, /* furi_hal_speaker_write_pcm */
     { .hash = 0x5f1f6d6d, .address = (uint32_t)variable_item_list_get_view }, /* variable_item_list_get_view */
     { .hash = 0x5f6d7493, .address = (uint32_t)infrared_worker_alloc }, /* infrared_worker_alloc */
     { .hash = 0x5fbd8ec6, .address = (uint32_t)esp_ble_gap_register_callback }, /* esp_ble_gap_register_callback */
+    { .hash = 0x601d1b63, .address = (uint32_t)esp_timer_is_active }, /* esp_timer_is_active */
     { .hash = 0x609d84a3, .address = (uint32_t)storage_file_alloc }, /* storage_file_alloc */
     { .hash = 0x60c1c2ee, .address = (uint32_t)storage_file_close }, /* storage_file_close */
     { .hash = 0x611d38e0, .address = (uint32_t)text_input_set_minimum_length }, /* text_input_set_minimum_length */
@@ -766,6 +806,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x628361f7, .address = (uint32_t)bit_lib_bytes_to_num_be }, /* bit_lib_bytes_to_num_be */
     { .hash = 0x62836341, .address = (uint32_t)bit_lib_bytes_to_num_le }, /* bit_lib_bytes_to_num_le */
     { .hash = 0x635c84fd, .address = (uint32_t)vTaskDelay }, /* vTaskDelay */
+    { .hash = 0x63b17dd9, .address = (uint32_t)esp_now_get_peer_num }, /* esp_now_get_peer_num */
     { .hash = 0x63b18cb4, .address = (uint32_t)ble_profile_hid_kb_press }, /* ble_profile_hid_kb_press */
     { .hash = 0x63b90c19, .address = (uint32_t)furi_hal_infrared_get_ext_tx_pin }, /* furi_hal_infrared_get_ext_tx_pin */
     { .hash = 0x646b3aea, .address = (uint32_t)subghz_transmitter_yield }, /* subghz_transmitter_yield */
@@ -794,6 +835,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x67af1fc7, .address = (uint32_t)furi_hal_gpio_is_input }, /* furi_hal_gpio_is_input */
     { .hash = 0x67b1132e, .address = (uint32_t)furi_string_right }, /* furi_string_right */
     { .hash = 0x67c13049, .address = (uint32_t)furi_string_set_n }, /* furi_string_set_n */
+    { .hash = 0x682a7ee7, .address = (uint32_t)adc_oneshot_read }, /* adc_oneshot_read */
     { .hash = 0x683a2408, .address = (uint32_t)furi_timer_start }, /* furi_timer_start */
     { .hash = 0x683d46bd, .address = (uint32_t)esp_http_client_init }, /* esp_http_client_init */
     { .hash = 0x684098fb, .address = (uint32_t)esp_http_client_open }, /* esp_http_client_open */
@@ -818,6 +860,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x6bfae64e, .address = (uint32_t)xTaskCreatePinnedToCore }, /* xTaskCreatePinnedToCore */
     { .hash = 0x6c12d4c8, .address = (uint32_t)furi_hal_gpio_is_output }, /* furi_hal_gpio_is_output */
     { .hash = 0x6c418904, .address = (uint32_t)subghz_protocol_blocks_parity_bytes }, /* subghz_protocol_blocks_parity_bytes */
+    { .hash = 0x6c5adfed, .address = (uint32_t)ledc_fade_func_install }, /* ledc_fade_func_install */
     { .hash = 0x6c831a1c, .address = (uint32_t)furi_string_replace_all_str }, /* furi_string_replace_all_str */
     { .hash = 0x6c93a048, .address = (uint32_t)view_dispatcher_set_tick_event_callback }, /* view_dispatcher_set_tick_event_callback */
     { .hash = 0x6cbb124e, .address = (uint32_t)furi_hal_spi_bus_unlock }, /* furi_hal_spi_bus_unlock */
@@ -825,6 +868,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x6ce9a9db, .address = (uint32_t)esp_wifi_set_config }, /* esp_wifi_set_config */
     { .hash = 0x6e0832ab, .address = (uint32_t)&firmware_api_interface }, /* firmware_api_interface */
     { .hash = 0x6e8609dc, .address = (uint32_t)variable_item_get_context }, /* variable_item_get_context */
+    { .hash = 0x6ed44a71, .address = (uint32_t)spi_bus_add_device }, /* spi_bus_add_device */
     { .hash = 0x6f2176a9, .address = (uint32_t)subghz_protocol_registry_count }, /* subghz_protocol_registry_count */
     { .hash = 0x6f2c6a94, .address = (uint32_t)dir_walk_set_recursive }, /* dir_walk_set_recursive */
     { .hash = 0x6f660792, .address = (uint32_t)furi_thread_flags_wait }, /* furi_thread_flags_wait */
@@ -832,6 +876,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x6f99cafc, .address = (uint32_t)pipe_send }, /* pipe_send */
     { .hash = 0x70203cc0, .address = (uint32_t)furi_hal_gpio_remove_int_callback }, /* furi_hal_gpio_remove_int_callback */
     { .hash = 0x705e0bad, .address = (uint32_t)furi_mutex_release }, /* furi_mutex_release */
+    { .hash = 0x707b41cb, .address = (uint32_t)i2c_del_master_bus }, /* i2c_del_master_bus */
     { .hash = 0x70b6c701, .address = (uint32_t)mjs_array_del }, /* mjs_array_del */
     { .hash = 0x70b6d3cc, .address = (uint32_t)mjs_array_get }, /* mjs_array_get */
     { .hash = 0x70b706d8, .address = (uint32_t)mjs_array_set }, /* mjs_array_set */
@@ -892,14 +937,17 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x7d429ba6, .address = (uint32_t)widget_add_text_box_element }, /* widget_add_text_box_element */
     { .hash = 0x7d458759, .address = (uint32_t)furi_ms_to_ticks }, /* furi_ms_to_ticks */
     { .hash = 0x7ddd5976, .address = (uint32_t)wifite_finished }, /* wifite_finished */
+    { .hash = 0x7e05398b, .address = (uint32_t)spi_device_queue_trans }, /* spi_device_queue_trans */
     { .hash = 0x7e6e84d5, .address = (uint32_t)bit_buffer_get_data }, /* bit_buffer_get_data */
     { .hash = 0x7e7a5018, .address = (uint32_t)storage_file_exists }, /* storage_file_exists */
     { .hash = 0x7e99681e, .address = (uint32_t)&I_Pin_back_arrow_10x8 }, /* I_Pin_back_arrow_10x8 */
     { .hash = 0x7ea6a62f, .address = (uint32_t)furi_hal_version_uid_size }, /* furi_hal_version_uid_size */
     { .hash = 0x7f30002b, .address = (uint32_t)nfc_listener_alloc }, /* nfc_listener_alloc */
     { .hash = 0x7fa3b874, .address = (uint32_t)number_input_set_header_text }, /* number_input_set_header_text */
+    { .hash = 0x804818b4, .address = (uint32_t)rmt_tx_wait_all_done }, /* rmt_tx_wait_all_done */
     { .hash = 0x8079edee, .address = (uint32_t)nfc_listener_start }, /* nfc_listener_start */
     { .hash = 0x815c5496, .address = (uint32_t)subghz_protocol_blocks_parity8 }, /* subghz_protocol_blocks_parity8 */
+    { .hash = 0x81efb051, .address = (uint32_t)esp_timer_restart }, /* esp_timer_restart */
     { .hash = 0x820e6bf0, .address = (uint32_t)__fixdfsi }, /* __fixdfsi */
     { .hash = 0x822a86f2, .address = (uint32_t)furi_hal_usb_reinit_for_owner }, /* furi_hal_usb_reinit_for_owner */
     { .hash = 0x82947c5a, .address = (uint32_t)wifite_start }, /* wifite_start */
@@ -956,21 +1004,27 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x8a0c0d8d, .address = (uint32_t)dir_walk_read }, /* dir_walk_read */
     { .hash = 0x8a192140, .address = (uint32_t)bt_is_enabled }, /* bt_is_enabled */
     { .hash = 0x8ab50484, .address = (uint32_t)dolphin_deed }, /* dolphin_deed */
+    { .hash = 0x8b08c52b, .address = (uint32_t)rmt_disable }, /* rmt_disable */
     { .hash = 0x8b21ae9a, .address = (uint32_t)submenu_add_item }, /* submenu_add_item */
     { .hash = 0x8b4e4a71, .address = (uint32_t)furi_string_start_with_str }, /* furi_string_start_with_str */
     { .hash = 0x8ba7e5f0, .address = (uint32_t)text_input_set_header_text }, /* text_input_set_header_text */
     { .hash = 0x8bc6a6ef, .address = (uint32_t)view_set_context }, /* view_set_context */
     { .hash = 0x8bf8e462, .address = (uint32_t)uart_driver_install }, /* uart_driver_install */
     { .hash = 0x8bfc82db, .address = (uint32_t)args_read_probably_quoted_string_and_trim }, /* args_read_probably_quoted_string_and_trim */
+    { .hash = 0x8c8089a0, .address = (uint32_t)esp_timer_create }, /* esp_timer_create */
     { .hash = 0x8d08b4c9, .address = (uint32_t)text_input_set_validator }, /* text_input_set_validator */
+    { .hash = 0x8d431985, .address = (uint32_t)spi_device_polling_transmit }, /* spi_device_polling_transmit */
     { .hash = 0x8d8898b8, .address = (uint32_t)canvas_draw_frame }, /* canvas_draw_frame */
     { .hash = 0x8da35d29, .address = (uint32_t)furi_stream_buffer_alloc }, /* furi_stream_buffer_alloc */
+    { .hash = 0x8dee5b5f, .address = (uint32_t)esp_timer_delete }, /* esp_timer_delete */
+    { .hash = 0x8e01fb7a, .address = (uint32_t)rmt_new_copy_encoder }, /* rmt_new_copy_encoder */
     { .hash = 0x8e28d05b, .address = (uint32_t)iso15693_3_get_block_count }, /* iso15693_3_get_block_count */
     { .hash = 0x8e57da4c, .address = (uint32_t)subghz_worker_is_running }, /* subghz_worker_is_running */
     { .hash = 0x8e8d5685, .address = (uint32_t)furi_hal_i2c_read_mem }, /* furi_hal_i2c_read_mem */
     { .hash = 0x8e9332ab, .address = (uint32_t)infrared_is_protocol_valid }, /* infrared_is_protocol_valid */
     { .hash = 0x8ea562b6, .address = (uint32_t)&sequence_success }, /* sequence_success */
     { .hash = 0x8ec45c0d, .address = (uint32_t)furi_string_alloc_printf }, /* furi_string_alloc_printf */
+    { .hash = 0x8ee6f41c, .address = (uint32_t)esp_now_deinit }, /* esp_now_deinit */
     { .hash = 0x8f07d1ff, .address = (uint32_t)subghz_setting_alloc }, /* subghz_setting_alloc */
     { .hash = 0x8f8c1d4f, .address = (uint32_t)mjs_is_function }, /* mjs_is_function */
     { .hash = 0x8f9108a1, .address = (uint32_t)furi_stream_buffer_receive }, /* furi_stream_buffer_receive */
@@ -980,6 +1034,8 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x9107569d, .address = (uint32_t)strtok_r }, /* strtok_r */
     { .hash = 0x9159da67, .address = (uint32_t)furi_semaphore_acquire }, /* furi_semaphore_acquire */
     { .hash = 0x9162b0c3, .address = (uint32_t)mf_classic_alloc }, /* mf_classic_alloc */
+    { .hash = 0x916bb693, .address = (uint32_t)esp_now_init }, /* esp_now_init */
+    { .hash = 0x91710ca9, .address = (uint32_t)esp_now_send }, /* esp_now_send */
     { .hash = 0x9197df80, .address = (uint32_t)__extendsfdf2 }, /* __extendsfdf2 */
     { .hash = 0x91a9e111, .address = (uint32_t)furi_string_cmpi_str }, /* furi_string_cmpi_str */
     { .hash = 0x91ae8039, .address = (uint32_t)flipper_format_insert_or_update_uint32 }, /* flipper_format_insert_or_update_uint32 */
@@ -988,26 +1044,32 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x925fb3e8, .address = (uint32_t)ble_profile_hid_kb_release }, /* ble_profile_hid_kb_release */
     { .hash = 0x927e632a, .address = (uint32_t)nfc_poller_free }, /* nfc_poller_free */
     { .hash = 0x92858dee, .address = (uint32_t)nfc_poller_stop }, /* nfc_poller_stop */
+    { .hash = 0x928bc8cb, .address = (uint32_t)rmt_del_encoder }, /* rmt_del_encoder */
     { .hash = 0x92a7821c, .address = (uint32_t)furi_hal_speaker_is_mine }, /* furi_hal_speaker_is_mine */
     { .hash = 0x92c03ab2, .address = (uint32_t)text_input_get_view }, /* text_input_get_view */
     { .hash = 0x92f2414c, .address = (uint32_t)infrared_worker_rx_set_received_signal_callback }, /* infrared_worker_rx_set_received_signal_callback */
     { .hash = 0x92fe76cf, .address = (uint32_t)view_get_model }, /* view_get_model */
     { .hash = 0x931faffc, .address = (uint32_t)esp_http_client_is_complete_data_received }, /* esp_http_client_is_complete_data_received */
+    { .hash = 0x938444bf, .address = (uint32_t)adc_oneshot_del_unit }, /* adc_oneshot_del_unit */
     { .hash = 0x93f2576c, .address = (uint32_t)i2s_channel_reconfig_std_clock }, /* i2s_channel_reconfig_std_clock */
     { .hash = 0x9424ab13, .address = (uint32_t)subghz_protocol_decoder_base_get_hash_data }, /* subghz_protocol_decoder_base_get_hash_data */
     { .hash = 0x949adeb3, .address = (uint32_t)subghz_worker_set_pair_callback }, /* subghz_worker_set_pair_callback */
     { .hash = 0x94add11a, .address = (uint32_t)elements_button_right }, /* elements_button_right */
+    { .hash = 0x9510df47, .address = (uint32_t)gpio_install_isr_service }, /* gpio_install_isr_service */
     { .hash = 0x9531b48a, .address = (uint32_t)widget_free }, /* widget_free */
     { .hash = 0x95fd32bb, .address = (uint32_t)flipper_format_buffered_file_open_existing }, /* flipper_format_buffered_file_open_existing */
+    { .hash = 0x960c7459, .address = (uint32_t)ledc_fade_start }, /* ledc_fade_start */
     { .hash = 0x962c4710, .address = (uint32_t)view_dispatcher_enable_queue }, /* view_dispatcher_enable_queue */
     { .hash = 0x96408613, .address = (uint32_t)uart_set_baudrate }, /* uart_set_baudrate */
     { .hash = 0x965e3f1c, .address = (uint32_t)mbedtls_sha1_finish }, /* mbedtls_sha1_finish */
     { .hash = 0x96e0d58c, .address = (uint32_t)furi_hal_shared_pins_save }, /* furi_hal_shared_pins_save */
     { .hash = 0x96e7f0a1, .address = (uint32_t)esp_log_timestamp }, /* esp_log_timestamp */
     { .hash = 0x97517771, .address = (uint32_t)uart_write_bytes }, /* uart_write_bytes */
+    { .hash = 0x97755fe6, .address = (uint32_t)gpio_isr_handler_add }, /* gpio_isr_handler_add */
     { .hash = 0x97a23c96, .address = (uint32_t)furi_hal_rtc_is_flag_set }, /* furi_hal_rtc_is_flag_set */
     { .hash = 0x97e71f00, .address = (uint32_t)&furi_hal_spi_bus_handle_subghz }, /* furi_hal_spi_bus_handle_subghz */
     { .hash = 0x97f3e820, .address = (uint32_t)&sequence_single_vibro }, /* sequence_single_vibro */
+    { .hash = 0x9830c8fc, .address = (uint32_t)esp_wifi_sta_get_ap_info }, /* esp_wifi_sta_get_ap_info */
     { .hash = 0x98383973, .address = (uint32_t)furi_thread_free }, /* furi_thread_free */
     { .hash = 0x983a5ec1, .address = (uint32_t)furi_thread_join }, /* furi_thread_join */
     { .hash = 0x985ace0d, .address = (uint32_t)storage_simply_mkdir }, /* storage_simply_mkdir */
@@ -1027,6 +1089,8 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x9c136b60, .address = (uint32_t)flipper_format_free }, /* flipper_format_free */
     { .hash = 0x9cb9b169, .address = (uint32_t)elements_slightly_rounded_box }, /* elements_slightly_rounded_box */
     { .hash = 0x9dd62ee1, .address = (uint32_t)furi_thread_set_context }, /* furi_thread_set_context */
+    { .hash = 0x9e4f01e1, .address = (uint32_t)ledc_get_duty }, /* ledc_get_duty */
+    { .hash = 0x9e500be9, .address = (uint32_t)ledc_get_freq }, /* ledc_get_freq */
     { .hash = 0x9ec6bfc5, .address = (uint32_t)uart_wait_tx_done }, /* uart_wait_tx_done */
     { .hash = 0x9ee1c27c, .address = (uint32_t)furi_thread_alloc }, /* furi_thread_alloc */
     { .hash = 0x9f74bed6, .address = (uint32_t)subghz_devices_set_frequency }, /* subghz_devices_set_frequency */
@@ -1034,10 +1098,12 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x9f89ea2b, .address = (uint32_t)mbedtls_entropy_func }, /* mbedtls_entropy_func */
     { .hash = 0x9f8b70f3, .address = (uint32_t)mbedtls_entropy_init }, /* mbedtls_entropy_init */
     { .hash = 0x9f8ba228, .address = (uint32_t)furi_string_cmp_str }, /* furi_string_cmp_str */
+    { .hash = 0x9fc80c72, .address = (uint32_t)esp_timer_stop }, /* esp_timer_stop */
     { .hash = 0xa02bb03f, .address = (uint32_t)furi_thread_start }, /* furi_thread_start */
     { .hash = 0xa033707f, .address = (uint32_t)flipper_format_string_alloc }, /* flipper_format_string_alloc */
     { .hash = 0xa07e96f3, .address = (uint32_t)datetime_datetime_to_timestamp }, /* datetime_datetime_to_timestamp */
     { .hash = 0xa0924b48, .address = (uint32_t)furi_thread_yield }, /* furi_thread_yield */
+    { .hash = 0xa13ad506, .address = (uint32_t)rmt_new_bytes_encoder }, /* rmt_new_bytes_encoder */
     { .hash = 0xa14d3d38, .address = (uint32_t)esp_bt_controller_init }, /* esp_bt_controller_init */
     { .hash = 0xa18fcf7c, .address = (uint32_t)gpio_reset_pin }, /* gpio_reset_pin */
     { .hash = 0xa1cc46d7, .address = (uint32_t)&sequence_blink_cyan_10 }, /* sequence_blink_cyan_10 */
@@ -1065,6 +1131,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xa5a69b61, .address = (uint32_t)furi_hal_power_suppress_charge_exit }, /* furi_hal_power_suppress_charge_exit */
     { .hash = 0xa5a73022, .address = (uint32_t)&I_WarningDolphinFlip_45x42 }, /* I_WarningDolphinFlip_45x42 */
     { .hash = 0xa5b50f0b, .address = (uint32_t)sprintf }, /* sprintf */
+    { .hash = 0xa63820f2, .address = (uint32_t)ledc_timer_config }, /* ledc_timer_config */
     { .hash = 0xa666cb6b, .address = (uint32_t)elements_multiline_text_aligned }, /* elements_multiline_text_aligned */
     { .hash = 0xa73e0d0b, .address = (uint32_t)locale_fahrenheit_to_celsius }, /* locale_fahrenheit_to_celsius */
     { .hash = 0xa7e32bd6, .address = (uint32_t)canvas_invert_color }, /* canvas_invert_color */
@@ -1116,12 +1183,16 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xaf37d3bc, .address = (uint32_t)bit_buffer_get_size_bytes }, /* bit_buffer_get_size_bytes */
     { .hash = 0xaf8f448f, .address = (uint32_t)esp_event_handler_register }, /* esp_event_handler_register */
     { .hash = 0xafb971d9, .address = (uint32_t)&sequence_double_vibro }, /* sequence_double_vibro */
+    { .hash = 0xafd24814, .address = (uint32_t)esp_now_fetch_peer }, /* esp_now_fetch_peer */
     { .hash = 0xaffa14ed, .address = (uint32_t)subghz_setting_get_frequency_count }, /* subghz_setting_get_frequency_count */
     { .hash = 0xb02115ff, .address = (uint32_t)flipper_format_write_string }, /* flipper_format_write_string */
     { .hash = 0xb06457a4, .address = (uint32_t)__truncdfsf2 }, /* __truncdfsf2 */
     { .hash = 0xb0cf7811, .address = (uint32_t)&I_RFIDDolphinReceive_97x61 }, /* I_RFIDDolphinReceive_97x61 */
     { .hash = 0xb12ba139, .address = (uint32_t)flipper_format_file_open_existing }, /* flipper_format_file_open_existing */
+    { .hash = 0xb15211a1, .address = (uint32_t)i2c_master_transmit_receive }, /* i2c_master_transmit_receive */
     { .hash = 0xb15957f1, .address = (uint32_t)subghz_protocol_registry_get_by_index }, /* subghz_protocol_registry_get_by_index */
+    { .hash = 0xb164fc6d, .address = (uint32_t)ledc_set_duty }, /* ledc_set_duty */
+    { .hash = 0xb1660675, .address = (uint32_t)ledc_set_freq }, /* ledc_set_freq */
     { .hash = 0xb1669b61, .address = (uint32_t)flipper_application_map_to_memory }, /* flipper_application_map_to_memory */
     { .hash = 0xb1ad3b30, .address = (uint32_t)&I_sub1_10px }, /* I_sub1_10px */
     { .hash = 0xb235636b, .address = (uint32_t)elements_slightly_rounded_frame }, /* elements_slightly_rounded_frame */
@@ -1134,12 +1205,14 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xb3850d3a, .address = (uint32_t)strcasecmp }, /* strcasecmp */
     { .hash = 0xb3b01449, .address = (uint32_t)subghz_receiver_alloc_init }, /* subghz_receiver_alloc_init */
     { .hash = 0xb4024f2d, .address = (uint32_t)flipper_format_write_uint32 }, /* flipper_format_write_uint32 */
+    { .hash = 0xb4721e92, .address = (uint32_t)spi_device_acquire_bus }, /* spi_device_acquire_bus */
     { .hash = 0xb4e4e3ac, .address = (uint32_t)dialog_message_set_header }, /* dialog_message_set_header */
     { .hash = 0xb52305b4, .address = (uint32_t)&sequence_display_backlight_enforce_auto }, /* sequence_display_backlight_enforce_auto */
     { .hash = 0xb54f6609, .address = (uint32_t)furi_hal_crypto_decrypt }, /* furi_hal_crypto_decrypt */
     { .hash = 0xb571625c, .address = (uint32_t)mbedtls_sha1_starts }, /* mbedtls_sha1_starts */
     { .hash = 0xb5954207, .address = (uint32_t)furi_hal_hid_kb_release_all }, /* furi_hal_hid_kb_release_all */
     { .hash = 0xb6191733, .address = (uint32_t)stream_clean }, /* stream_clean */
+    { .hash = 0xb6443dba, .address = (uint32_t)rmt_receive }, /* rmt_receive */
     { .hash = 0xb653a0df, .address = (uint32_t)byte_input_set_header_text }, /* byte_input_set_header_text */
     { .hash = 0xb65a6e2e, .address = (uint32_t)wifite_free }, /* wifite_free */
     { .hash = 0xb65fde23, .address = (uint32_t)wifite_poll }, /* wifite_poll */
@@ -1150,6 +1223,8 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xb81a5bb3, .address = (uint32_t)&message_red_0 }, /* message_red_0 */
     { .hash = 0xb82f5555, .address = (uint32_t)flipper_application_plugin_get_descriptor }, /* flipper_application_plugin_get_descriptor */
     { .hash = 0xb85ea2d5, .address = (uint32_t)furi_hal_version_uid }, /* furi_hal_version_uid */
+    { .hash = 0xb88b83b2, .address = (uint32_t)esp_wifi_get_channel }, /* esp_wifi_get_channel */
+    { .hash = 0xb8bcefca, .address = (uint32_t)esp_wifi_get_mac }, /* esp_wifi_get_mac */
     { .hash = 0xb8be8b8a, .address = (uint32_t)storage_common_migrate }, /* storage_common_migrate */
     { .hash = 0xb8e347a8, .address = (uint32_t)&gpio_ext_pa4 }, /* gpio_ext_pa4 */
     { .hash = 0xb8e347aa, .address = (uint32_t)&gpio_ext_pa6 }, /* gpio_ext_pa6 */
@@ -1160,6 +1235,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xb8e347e9, .address = (uint32_t)&gpio_ext_pc3 }, /* gpio_ext_pc3 */
     { .hash = 0xb8ea6245, .address = (uint32_t)furi_hal_nfc_field_detect_stop }, /* furi_hal_nfc_field_detect_stop */
     { .hash = 0xb8fef056, .address = (uint32_t)variable_item_list_reset }, /* variable_item_list_reset */
+    { .hash = 0xb91e71f6, .address = (uint32_t)spi_bus_remove_device }, /* spi_bus_remove_device */
     { .hash = 0xb9986c58, .address = (uint32_t)&gpio_ibutton }, /* gpio_ibutton */
     { .hash = 0xb9a2ae7d, .address = (uint32_t)bt_start_stack }, /* bt_start_stack */
     { .hash = 0xb9d4ae5e, .address = (uint32_t)mbedtls_sha1_update }, /* mbedtls_sha1_update */
@@ -1168,7 +1244,10 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xba9af481, .address = (uint32_t)byte_input_get_view }, /* byte_input_get_view */
     { .hash = 0xbab9e6e0, .address = (uint32_t)furi_hal_spi_bus_trx }, /* furi_hal_spi_bus_trx */
     { .hash = 0xbabb9f07, .address = (uint32_t)furi_hal_shared_pins_acquire }, /* furi_hal_shared_pins_acquire */
+    { .hash = 0xbb04f8ff, .address = (uint32_t)gpio_set_direction }, /* gpio_set_direction */
+    { .hash = 0xbb3c4d45, .address = (uint32_t)rmt_rx_register_event_callbacks }, /* rmt_rx_register_event_callbacks */
     { .hash = 0xbb9ec365, .address = (uint32_t)&I_Quest_7x8 }, /* I_Quest_7x8 */
+    { .hash = 0xbbabc08b, .address = (uint32_t)gpio_isr_handler_remove }, /* gpio_isr_handler_remove */
     { .hash = 0xbbf0bda8, .address = (uint32_t)strncasecmp }, /* strncasecmp */
     { .hash = 0xbc0400b6, .address = (uint32_t)furi_hal_hid_get_led_state }, /* furi_hal_hid_get_led_state */
     { .hash = 0xbc4d1c50, .address = (uint32_t)view_dispatcher_alloc }, /* view_dispatcher_alloc */
@@ -1206,9 +1285,11 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xc0fe5a29, .address = (uint32_t)flipper_format_read_int32 }, /* flipper_format_read_int32 */
     { .hash = 0xc11994c2, .address = (uint32_t)furi_hal_rtc_get_datetime }, /* furi_hal_rtc_get_datetime */
     { .hash = 0xc11fe51b, .address = (uint32_t)nfc_device_get_protocol }, /* nfc_device_get_protocol */
+    { .hash = 0xc1d6dd6a, .address = (uint32_t)esp_now_get_peer }, /* esp_now_get_peer */
     { .hash = 0xc1e0c6d8, .address = (uint32_t)storage_common_mkdir }, /* storage_common_mkdir */
     { .hash = 0xc1fe1b10, .address = (uint32_t)popup_set_callback }, /* popup_set_callback */
     { .hash = 0xc20e9901, .address = (uint32_t)furi_hal_spi_bus_handle_init }, /* furi_hal_spi_bus_handle_init */
+    { .hash = 0xc24ae204, .address = (uint32_t)esp_now_get_version }, /* esp_now_get_version */
     { .hash = 0xc2708959, .address = (uint32_t)esp_bluedroid_init }, /* esp_bluedroid_init */
     { .hash = 0xc2c80038, .address = (uint32_t)scene_manager_next_scene }, /* scene_manager_next_scene */
     { .hash = 0xc35dcba2, .address = (uint32_t)widget_add_icon_element }, /* widget_add_icon_element */
@@ -1232,6 +1313,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xc5b6816a, .address = (uint32_t)furi_hal_usb_lease_acquire }, /* furi_hal_usb_lease_acquire */
     { .hash = 0xc5cdfd42, .address = (uint32_t)nfc_listener_free }, /* nfc_listener_free */
     { .hash = 0xc5d52806, .address = (uint32_t)nfc_listener_stop }, /* nfc_listener_stop */
+    { .hash = 0xc5ff1953, .address = (uint32_t)esp_now_add_peer }, /* esp_now_add_peer */
     { .hash = 0xc648e496, .address = (uint32_t)subghz_setting_free }, /* subghz_setting_free */
     { .hash = 0xc64c2194, .address = (uint32_t)subghz_setting_load }, /* subghz_setting_load */
     { .hash = 0xc655b74e, .address = (uint32_t)submenu_alloc }, /* submenu_alloc */
@@ -1245,6 +1327,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xc81c202e, .address = (uint32_t)furi_hal_i2c_external_available }, /* furi_hal_i2c_external_available */
     { .hash = 0xc83c90e7, .address = (uint32_t)bit_buffer_alloc }, /* bit_buffer_alloc */
     { .hash = 0xc85a9602, .address = (uint32_t)furi_hal_light_blink_start }, /* furi_hal_light_blink_start */
+    { .hash = 0xc8a755b7, .address = (uint32_t)esp_now_register_recv_cb }, /* esp_now_register_recv_cb */
     { .hash = 0xc8a8c265, .address = (uint32_t)subghz_keystore_get_data }, /* subghz_keystore_get_data */
     { .hash = 0xc96c775f, .address = (uint32_t)bit_buffer_reset }, /* bit_buffer_reset */
     { .hash = 0xc9a091fe, .address = (uint32_t)esp_event_loop_create_default }, /* esp_event_loop_create_default */
@@ -1255,6 +1338,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xc9e55022, .address = (uint32_t)mjs_own }, /* mjs_own */
     { .hash = 0xc9e55eda, .address = (uint32_t)mjs_set }, /* mjs_set */
     { .hash = 0xca45f781, .address = (uint32_t)nfc_poller_get_data }, /* nfc_poller_get_data */
+    { .hash = 0xca49a56d, .address = (uint32_t)esp_wifi_get_country }, /* esp_wifi_get_country */
     { .hash = 0xca4a6509, .address = (uint32_t)mjs_is_boolean }, /* mjs_is_boolean */
     { .hash = 0xca5e25dc, .address = (uint32_t)dir_walk_alloc }, /* dir_walk_alloc */
     { .hash = 0xca77a4a5, .address = (uint32_t)&message_vibro_off }, /* message_vibro_off */
@@ -1295,12 +1379,14 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xd0b4f256, .address = (uint32_t)mbedtls_ctr_drbg_random }, /* mbedtls_ctr_drbg_random */
     { .hash = 0xd25b78fc, .address = (uint32_t)text_box_set_focus }, /* text_box_set_focus */
     { .hash = 0xd2a1cc32, .address = (uint32_t)furi_hal_bt_extra_beacon_set_data }, /* furi_hal_bt_extra_beacon_set_data */
+    { .hash = 0xd2ddf343, .address = (uint32_t)gpio_intr_disable }, /* gpio_intr_disable */
     { .hash = 0xd2f13e5e, .address = (uint32_t)furi_hal_infrared_release_claim }, /* furi_hal_infrared_release_claim */
     { .hash = 0xd39ff087, .address = (uint32_t)mf_classic_poller_sync_read_block }, /* mf_classic_poller_sync_read_block */
     { .hash = 0xd3b121a8, .address = (uint32_t)mjs_is_array }, /* mjs_is_array */
     { .hash = 0xd3ee8433, .address = (uint32_t)view_dispatcher_switch_to_view }, /* view_dispatcher_switch_to_view */
     { .hash = 0xd436bfc1, .address = (uint32_t)mf_classic_block_to_value }, /* mf_classic_block_to_value */
     { .hash = 0xd4aa49a0, .address = (uint32_t)manchester_advance }, /* manchester_advance */
+    { .hash = 0xd4d1de24, .address = (uint32_t)i2c_master_bus_rm_device }, /* i2c_master_bus_rm_device */
     { .hash = 0xd51eed4c, .address = (uint32_t)datetime_get_days_per_month }, /* datetime_get_days_per_month */
     { .hash = 0xd551b8be, .address = (uint32_t)i2s_channel_disable }, /* i2s_channel_disable */
     { .hash = 0xd5adbc28, .address = (uint32_t)flipper_format_file_alloc }, /* flipper_format_file_alloc */
@@ -1329,6 +1415,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xdad2c9f2, .address = (uint32_t)nfc_scanner_start }, /* nfc_scanner_start */
     { .hash = 0xdb0002bc, .address = (uint32_t)mbedtls_ssl_conf_authmode }, /* mbedtls_ssl_conf_authmode */
     { .hash = 0xdb02a5b6, .address = (uint32_t)canvas_string_width }, /* canvas_string_width */
+    { .hash = 0xdb728540, .address = (uint32_t)i2c_new_master_bus }, /* i2c_new_master_bus */
     { .hash = 0xdba0969e, .address = (uint32_t)furi_hal_shared_pins_release }, /* furi_hal_shared_pins_release */
     { .hash = 0xdbbbe852, .address = (uint32_t)popup_disable_timeout }, /* popup_disable_timeout */
     { .hash = 0xdc070dfa, .address = (uint32_t)dialog_message_free }, /* dialog_message_free */
@@ -1348,16 +1435,21 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xdda0fada, .address = (uint32_t)mf_classic_free }, /* mf_classic_free */
     { .hash = 0xddc80662, .address = (uint32_t)flipper_format_read_header }, /* flipper_format_read_header */
     { .hash = 0xde4da201, .address = (uint32_t)furi_hal_display_get_v_res }, /* furi_hal_display_get_v_res */
+    { .hash = 0xdea4dcaa, .address = (uint32_t)gpio_get_level }, /* gpio_get_level */
+    { .hash = 0xdeecc253, .address = (uint32_t)gpio_wakeup_disable }, /* gpio_wakeup_disable */
     { .hash = 0xdf0ba445, .address = (uint32_t)flipper_format_read_bool }, /* flipper_format_read_bool */
     { .hash = 0xdf6806b0, .address = (uint32_t)subghz_devices_end }, /* subghz_devices_end */
     { .hash = 0xdf81ea15, .address = (uint32_t)bt_keys_storage_set_storage_path }, /* bt_keys_storage_set_storage_path */
     { .hash = 0xdf922d84, .address = (uint32_t)lwip_recvfrom }, /* lwip_recvfrom */
     { .hash = 0xe07429bb, .address = (uint32_t)mjs_is_undefined }, /* mjs_is_undefined */
+    { .hash = 0xe16ce8e2, .address = (uint32_t)rmt_new_rx_channel }, /* rmt_new_rx_channel */
     { .hash = 0xe187b854, .address = (uint32_t)view_set_enter_callback }, /* view_set_enter_callback */
     { .hash = 0xe1adfa83, .address = (uint32_t)furi_string_search_char }, /* furi_string_search_char */
     { .hash = 0xe1d208c0, .address = (uint32_t)subghz_setting_get_frequency_default_index }, /* subghz_setting_get_frequency_default_index */
     { .hash = 0xe1ed2313, .address = (uint32_t)nfc_poller_alloc }, /* nfc_poller_alloc */
+    { .hash = 0xe2053e84, .address = (uint32_t)ledc_update_duty }, /* ledc_update_duty */
     { .hash = 0xe225380b, .address = (uint32_t)furi_hal_hid_mouse_release }, /* furi_hal_hid_mouse_release */
+    { .hash = 0xe22e7bc7, .address = (uint32_t)rmt_tx_register_event_callbacks }, /* rmt_tx_register_event_callbacks */
     { .hash = 0xe2491997, .address = (uint32_t)esp_efuse_mac_get_default }, /* esp_efuse_mac_get_default */
     { .hash = 0xe251c217, .address = (uint32_t)bit_lib_num_to_bytes_be }, /* bit_lib_num_to_bytes_be */
     { .hash = 0xe28d6eec, .address = (uint32_t)mf_classic_get_total_sectors_num }, /* mf_classic_get_total_sectors_num */
@@ -1365,6 +1457,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xe2e6014c, .address = (uint32_t)esp_wifi_clear_ap_list }, /* esp_wifi_clear_ap_list */
     { .hash = 0xe2f1ac17, .address = (uint32_t)furi_hal_hid_mouse_press }, /* furi_hal_hid_mouse_press */
     { .hash = 0xe2f50b80, .address = (uint32_t)&I_Move_flipper_26x39 }, /* I_Move_flipper_26x39 */
+    { .hash = 0xe3207281, .address = (uint32_t)esp_wifi_80211_tx }, /* esp_wifi_80211_tx */
     { .hash = 0xe33710d6, .address = (uint32_t)nfc_poller_start }, /* nfc_poller_start */
     { .hash = 0xe347666e, .address = (uint32_t)esp_http_client_fetch_headers }, /* esp_http_client_fetch_headers */
     { .hash = 0xe3711faa, .address = (uint32_t)esp_wifi_set_mode }, /* esp_wifi_set_mode */
@@ -1397,6 +1490,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xe776c415, .address = (uint32_t)i2s_channel_write }, /* i2s_channel_write */
     { .hash = 0xe7914ee4, .address = (uint32_t)mjs_get_string }, /* mjs_get_string */
     { .hash = 0xe7bc80b0, .address = (uint32_t)&I_ButtonUp_7x4 }, /* I_ButtonUp_7x4 */
+    { .hash = 0xe7bf5474, .address = (uint32_t)adc_oneshot_new_unit }, /* adc_oneshot_new_unit */
     { .hash = 0xe7d71761, .address = (uint32_t)furi_hal_hid_mouse_move }, /* furi_hal_hid_mouse_move */
     { .hash = 0xe7e1c0d3, .address = (uint32_t)vQueueDelete }, /* vQueueDelete */
     { .hash = 0xe7ff8ccf, .address = (uint32_t)mbedtls_des3_set2key_dec }, /* mbedtls_des3_set2key_dec */
@@ -1406,8 +1500,12 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xe8c7de47, .address = (uint32_t)esp_bt_controller_get_status }, /* esp_bt_controller_get_status */
     { .hash = 0xe8e00f45, .address = (uint32_t)iso14443_4b_poller_send_block }, /* iso14443_4b_poller_send_block */
     { .hash = 0xe92d74d6, .address = (uint32_t)mbedtls_des3_crypt_cbc }, /* mbedtls_des3_crypt_cbc */
+    { .hash = 0xe9820b24, .address = (uint32_t)rmt_new_tx_channel }, /* rmt_new_tx_channel */
     { .hash = 0xe987dcdd, .address = (uint32_t)byte_input_set_result_callback }, /* byte_input_set_result_callback */
     { .hash = 0xe9951039, .address = (uint32_t)canvas_draw_str_aligned }, /* canvas_draw_str_aligned */
+    { .hash = 0xea01d8f6, .address = (uint32_t)gpio_intr_enable }, /* gpio_intr_enable */
+    { .hash = 0xea6819bf, .address = (uint32_t)esp_now_del_peer }, /* esp_now_del_peer */
+    { .hash = 0xea73c8a4, .address = (uint32_t)rmt_del_channel }, /* rmt_del_channel */
     { .hash = 0xea94ab69, .address = (uint32_t)furi_hal_i2c_trx }, /* furi_hal_i2c_trx */
     { .hash = 0xeaa35d00, .address = (uint32_t)dialog_ex_set_context }, /* dialog_ex_set_context */
     { .hash = 0xeb07fc1b, .address = (uint32_t)mf_classic_poller_sync_detect_type }, /* mf_classic_poller_sync_detect_type */
@@ -1439,11 +1537,14 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xee758416, .address = (uint32_t)esp_netif_get_handle_from_ifkey }, /* esp_netif_get_handle_from_ifkey */
     { .hash = 0xee82312e, .address = (uint32_t)mbedtls_ssl_close_notify }, /* mbedtls_ssl_close_notify */
     { .hash = 0xeed66623, .address = (uint32_t)heap_caps_get_free_size }, /* heap_caps_get_free_size */
+    { .hash = 0xeee35efa, .address = (uint32_t)esp_now_unregister_recv_cb }, /* esp_now_unregister_recv_cb */
     { .hash = 0xef099b90, .address = (uint32_t)ble_profile_hid_mouse_press }, /* ble_profile_hid_mouse_press */
+    { .hash = 0xef0f9908, .address = (uint32_t)esp_timer_start_periodic }, /* esp_timer_start_periodic */
     { .hash = 0xef195c40, .address = (uint32_t)hex_char_to_uint8 }, /* hex_char_to_uint8 */
     { .hash = 0xef1a0cd3, .address = (uint32_t)text_box_set_font }, /* text_box_set_font */
     { .hash = 0xef2190e1, .address = (uint32_t)text_box_set_text }, /* text_box_set_text */
     { .hash = 0xef2a9297, .address = (uint32_t)furi_mutex_alloc }, /* furi_mutex_alloc */
+    { .hash = 0xef2df812, .address = (uint32_t)esp_now_set_pmk }, /* esp_now_set_pmk */
     { .hash = 0xef3e3f1c, .address = (uint32_t)variable_item_list_add }, /* variable_item_list_add */
     { .hash = 0xef74328c, .address = (uint32_t)i2s_channel_init_std_mode }, /* i2s_channel_init_std_mode */
     { .hash = 0xf0345139, .address = (uint32_t)subghz_setting_get_preset_data_by_name }, /* subghz_setting_get_preset_data_by_name */
@@ -1455,6 +1556,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xf0e42141, .address = (uint32_t)composite_api_resolver_get }, /* composite_api_resolver_get */
     { .hash = 0xf11bc8a4, .address = (uint32_t)subghz_transmitter_deserialize }, /* subghz_transmitter_deserialize */
     { .hash = 0xf125965c, .address = (uint32_t)mbedtls_sha1 }, /* mbedtls_sha1 */
+    { .hash = 0xf200cc76, .address = (uint32_t)esp_wifi_get_max_tx_power }, /* esp_wifi_get_max_tx_power */
     { .hash = 0xf28769b3, .address = (uint32_t)ipaddr_addr }, /* ipaddr_addr */
     { .hash = 0xf28d8fc1, .address = (uint32_t)atan2f }, /* atan2f */
     { .hash = 0xf28ff2f4, .address = (uint32_t)atexit }, /* atexit */
@@ -1481,9 +1583,12 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xf8382627, .address = (uint32_t)memmgr_get_free_heap }, /* memmgr_get_free_heap */
     { .hash = 0xf8527efe, .address = (uint32_t)furi_hal_infrared_async_tx_wait_termination }, /* furi_hal_infrared_async_tx_wait_termination */
     { .hash = 0xf8899db0, .address = (uint32_t)flipper_format_read_string }, /* flipper_format_read_string */
+    { .hash = 0xf8e402be, .address = (uint32_t)esp_wifi_set_channel }, /* esp_wifi_set_channel */
+    { .hash = 0xf8f18cc1, .address = (uint32_t)ledc_set_duty_and_update }, /* ledc_set_duty_and_update */
     { .hash = 0xf927c5ad, .address = (uint32_t)variable_item_get_current_value_index }, /* variable_item_get_current_value_index */
     { .hash = 0xf95f7860, .address = (uint32_t)subghz_setting_load_custom_preset }, /* subghz_setting_load_custom_preset */
     { .hash = 0xf974e74c, .address = (uint32_t)furi_hal_subghz_load_custom_preset }, /* furi_hal_subghz_load_custom_preset */
+    { .hash = 0xf9a21b80, .address = (uint32_t)ledc_set_fade_with_time }, /* ledc_set_fade_with_time */
     { .hash = 0xfa3567e9, .address = (uint32_t)furi_hal_power_light_sleep_inhibit_exit }, /* furi_hal_power_light_sleep_inhibit_exit */
     { .hash = 0xfa6b18ae, .address = (uint32_t)view_port_alloc }, /* view_port_alloc */
     { .hash = 0xfa87b7d2, .address = (uint32_t)&I_Button_18x18 }, /* I_Button_18x18 */
@@ -1513,6 +1618,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xfea5c62f, .address = (uint32_t)subghz_devices_start_async_tx }, /* subghz_devices_start_async_tx */
     { .hash = 0xff7edc8f, .address = (uint32_t)strint_to_uint32 }, /* strint_to_uint32 */
     { .hash = 0xff8760ae, .address = (uint32_t)getenv }, /* getenv */
+    { .hash = 0xffec7e64, .address = (uint32_t)spi_device_get_trans_result }, /* spi_device_get_trans_result */
 };
 /* clang-format on */
 
