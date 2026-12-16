@@ -153,3 +153,18 @@ the native-tools CHECKS). Added to `firmware_api.c` in 2.6.0: the managed-STA su
 `wlan_hal_connect`, `wlan_hal_disconnect`, `wlan_hal_scan_cancellable`, `wlan_hal_get_connected_ap`,
 `wlan_hal_get_own_ip`, `wlan_hal_get_gw_ip`, `wlan_hal_get_own_mac`, `wlan_hal_last_fail_is_auth` (the HTTP client
 stack was already exported). Live connect/request behaviour still needs on-device acceptance.
+
+## New in 2.7.0: TV-B-Gone
+
+| FAP | SD path | source | author | license |
+|---|---|---|---|---|
+| tv_b_gone | `apps/Infrared/` | written for Flipper32 | Flipper32 contributors | MIT |
+
+Thin, deliberate glue over the firmware's existing infrared brute-force library (the same one the stock Universal
+Remote uses): it points `infrared_brute_force` at the shipped `tv.ir`, selects the `Power` category, and sweeps every
+code with a short gap and a progress bar. No IR protocol encoding is reimplemented. Added to `firmware_api.c` in
+2.7.0: the brute-force API (`infrared_brute_force_alloc`, `_free`, `_set_db_filename`, `_calculate_messages`,
+`_start`, `_is_started`, `_stop`, `_send`, `_add_record`, `_reset`). A host test (`tests/tv_b_gone/run.py`, in the
+native-tools CHECKS) parses the shipped `tv.ir` the same way the library groups signals (by `name:`) and asserts it
+holds the Power codes the app depends on (317 at time of writing), with crafted cases and a 200k fuzz under
+ASan/UBSan. Actual IR emission needs on-device acceptance (an IR emitter and a TV).

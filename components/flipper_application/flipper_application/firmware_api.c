@@ -74,6 +74,7 @@ char* strcasestr(const char* haystack, const char* needle);
 #include <furi_hal_infrared.h>
 #include "../../../lib/infrared/worker/infrared_worker.h"
 #include "../../../lib/infrared/worker/infrared_transmit.h"
+#include "../../../lib/infrared/signal/infrared_brute_force.h"
 #include <assets_icons.h>
 #include <errno.h>
 #include <gui/icon.h>
@@ -561,6 +562,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x1d7e711b, .address = (uint32_t)mf_classic_get_first_block_num_of_sector }, /* mf_classic_get_first_block_num_of_sector */
     { .hash = 0x1daf9a69, .address = (uint32_t)furi_thread_set_callback }, /* furi_thread_set_callback */
     { .hash = 0x1e827bba, .address = (uint32_t)ble_profile_hid_mouse_move }, /* ble_profile_hid_mouse_move */
+    { .hash = 0x1f927f4f, .address = (uint32_t)infrared_brute_force_set_db_filename }, /* infrared_brute_force_set_db_filename */
     { .hash = 0x1fdf4f77, .address = (uint32_t)&I_WarningDolphin_45x42 }, /* I_WarningDolphin_45x42 */
     { .hash = 0x2038276b, .address = (uint32_t)esp_bt_controller_enable }, /* esp_bt_controller_enable */
     { .hash = 0x206efd2d, .address = (uint32_t)esp_random }, /* esp_random */
@@ -729,6 +731,9 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x42d9075a, .address = (uint32_t)flipper_format_write_string_cstr }, /* flipper_format_write_string_cstr */
     { .hash = 0x43492935, .address = (uint32_t)esp_netif_init }, /* esp_netif_init */
     { .hash = 0x435ab538, .address = (uint32_t)furi_hal_gpio_reserve }, /* furi_hal_gpio_reserve */
+    { .hash = 0x43912ba0, .address = (uint32_t)infrared_brute_force_free }, /* infrared_brute_force_free */
+    { .hash = 0x43981668, .address = (uint32_t)infrared_brute_force_send }, /* infrared_brute_force_send */
+    { .hash = 0x43985664, .address = (uint32_t)infrared_brute_force_stop }, /* infrared_brute_force_stop */
     { .hash = 0x43aa7f43, .address = (uint32_t)furi_hal_spi_acquire }, /* furi_hal_spi_acquire */
     { .hash = 0x43cbf4fb, .address = (uint32_t)spi_bus_free }, /* spi_bus_free */
     { .hash = 0x43e3a6c1, .address = (uint32_t)subghz_protocol_blocks_get_hash_data }, /* subghz_protocol_blocks_get_hash_data */
@@ -801,6 +806,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x52f1560e, .address = (uint32_t)furi_hal_random_get }, /* furi_hal_random_get */
     { .hash = 0x52f3adea, .address = (uint32_t)locale_get_time_format }, /* locale_get_time_format */
     { .hash = 0x535df0f0, .address = (uint32_t)&furi_hal_spi_bus_handle_external }, /* furi_hal_spi_bus_handle_external */
+    { .hash = 0x535e0d30, .address = (uint32_t)infrared_brute_force_is_started }, /* infrared_brute_force_is_started */
     { .hash = 0x538016d8, .address = (uint32_t)&message_delay_10 }, /* message_delay_10 */
     { .hash = 0x538016fe, .address = (uint32_t)&message_delay_25 }, /* message_delay_25 */
     { .hash = 0x5380175c, .address = (uint32_t)&message_delay_50 }, /* message_delay_50 */
@@ -1222,6 +1228,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xa5a69b61, .address = (uint32_t)furi_hal_power_suppress_charge_exit }, /* furi_hal_power_suppress_charge_exit */
     { .hash = 0xa5a73022, .address = (uint32_t)&I_WarningDolphinFlip_45x42 }, /* I_WarningDolphinFlip_45x42 */
     { .hash = 0xa5b50f0b, .address = (uint32_t)sprintf }, /* sprintf */
+    { .hash = 0xa5eea903, .address = (uint32_t)infrared_brute_force_calculate_messages }, /* infrared_brute_force_calculate_messages */
     { .hash = 0xa63820f2, .address = (uint32_t)ledc_timer_config }, /* ledc_timer_config */
     { .hash = 0xa666cb6b, .address = (uint32_t)elements_multiline_text_aligned }, /* elements_multiline_text_aligned */
     { .hash = 0xa73e0d0b, .address = (uint32_t)locale_fahrenheit_to_celsius }, /* locale_fahrenheit_to_celsius */
@@ -1306,6 +1313,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xb4e4e3ac, .address = (uint32_t)dialog_message_set_header }, /* dialog_message_set_header */
     { .hash = 0xb52305b4, .address = (uint32_t)&sequence_display_backlight_enforce_auto }, /* sequence_display_backlight_enforce_auto */
     { .hash = 0xb54f6609, .address = (uint32_t)furi_hal_crypto_decrypt }, /* furi_hal_crypto_decrypt */
+    { .hash = 0xb558fa49, .address = (uint32_t)infrared_brute_force_alloc }, /* infrared_brute_force_alloc */
     { .hash = 0xb571625c, .address = (uint32_t)mbedtls_sha1_starts }, /* mbedtls_sha1_starts */
     { .hash = 0xb5954207, .address = (uint32_t)furi_hal_hid_kb_release_all }, /* furi_hal_hid_kb_release_all */
     { .hash = 0xb5b2d6ae, .address = (uint32_t)keys_dict_alloc }, /* keys_dict_alloc */
@@ -1314,6 +1322,8 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xb653a0df, .address = (uint32_t)byte_input_set_header_text }, /* byte_input_set_header_text */
     { .hash = 0xb65a6e2e, .address = (uint32_t)wifite_free }, /* wifite_free */
     { .hash = 0xb65fde23, .address = (uint32_t)wifite_poll }, /* wifite_poll */
+    { .hash = 0xb688e0c1, .address = (uint32_t)infrared_brute_force_reset }, /* infrared_brute_force_reset */
+    { .hash = 0xb6a2e80c, .address = (uint32_t)infrared_brute_force_start }, /* infrared_brute_force_start */
     { .hash = 0xb7865efb, .address = (uint32_t)stream_write }, /* stream_write */
     { .hash = 0xb7a22125, .address = (uint32_t)subghz_setting_get_frequency }, /* subghz_setting_get_frequency */
     { .hash = 0xb7cf09de, .address = (uint32_t)variable_item_list_alloc }, /* variable_item_list_alloc */
@@ -1689,6 +1699,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xf4b756a3, .address = (uint32_t)esp_event_handler_instance_register }, /* esp_event_handler_instance_register */
     { .hash = 0xf4c9bfe6, .address = (uint32_t)flipper_format_insert_or_update_string_cstr }, /* flipper_format_insert_or_update_string_cstr */
     { .hash = 0xf4d39c2d, .address = (uint32_t)iso15693_3_get_block_size }, /* iso15693_3_get_block_size */
+    { .hash = 0xf51111e5, .address = (uint32_t)infrared_brute_force_add_record }, /* infrared_brute_force_add_record */
     { .hash = 0xf51c5d8d, .address = (uint32_t)&A_Sub1ghz_14 }, /* A_Sub1ghz_14 */
     { .hash = 0xf567b2bd, .address = (uint32_t)iso14443_3a_copy }, /* iso14443_3a_copy */
     { .hash = 0xf5696324, .address = (uint32_t)iso14443_3a_free }, /* iso14443_3a_free */

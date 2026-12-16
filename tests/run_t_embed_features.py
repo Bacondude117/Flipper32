@@ -33,6 +33,7 @@ CHECKS = [
     'boot_sniffer/run.py',
     'pmkid/run.py',
     'http_client/run.py',
+    'tv_b_gone/run.py',
 ]
 
 
