@@ -42,7 +42,7 @@ See the [FAQ](FAQ.md) for SD card problems, logs and update methods.
 
 ## Features
 
-- **Sub-GHz (CC1101):** receive and decode, raw capture, frequency and spectrum analyzer, transmit, brute force, TPMS decoding, multi-button remotes
+- **Sub-GHz (CC1101):** receive and decode, raw capture, frequency and spectrum analyzer, transmit, brute force, playlist creator, TPMS decoding, multi-button remotes
 - **Wi-Fi:** scanning, deauth, handshake and PCAP capture, evil portal, beacon spam, network and port scan, SMB browser, a web file manager for the SD card, and Boot Sniffer, which shows which networks resist deauth
 - **Bluetooth:** BLE spam, scanners, tracker detection, FindMy beacon emulation, BLE HID
 - **nRF24:** 2.4 GHz spectrum view, jammer, MouseJack
