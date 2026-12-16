@@ -1,0 +1,14 @@
+App(
+    appid="tv_b_gone",
+    name="TV-B-Gone",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="tv_b_gone_app",
+    requires=["gui"],
+    stack_size=4 * 1024,
+    fap_category="Infrared",
+    fap_version="1.0",
+    fap_icon="tv_b_gone_10px.png",
+    fap_description="Blasts every TV power code from the universal IR database to switch off nearby televisions.",
+    fap_author="Flipper32 contributors",
+    sources=["*.c"],
+)
