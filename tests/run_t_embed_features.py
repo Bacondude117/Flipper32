@@ -32,6 +32,7 @@ CHECKS = [
     'fw_ota_layout/run.py',
     'boot_sniffer/run.py',
     'pmkid/run.py',
+    'http_client/run.py',
 ]
 
 

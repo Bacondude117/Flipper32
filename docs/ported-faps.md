@@ -137,3 +137,19 @@ Not a port: a native app built on the same survey-lease radio layer as Boot Snif
 frames, truncation of every prefix, a 200k random-frame fuzz, and a table-full case (`tests/pmkid/run.py`, in the
 native-tools CHECKS). It reuses the Wi-Fi promiscuous / survey symbols already exported for Boot Sniffer, so it adds
 no new `firmware_api.c` entries. On-device capture of a live PMKID still needs hardware acceptance.
+
+## New in 2.6.0: HTTP Client (native)
+
+| FAP | SD path | source | author | license |
+|---|---|---|---|---|
+| http_client | `apps/Misc/` | written for Flipper32 | Flipper32 contributors | MIT |
+
+Not a port of jblanked's FlipperHTTP apps (those drive a separate Wi-Fi companion board over UART); here the ESP32 is
+the radio, so the HTTP path is native. The transport (`native_http.c`) connects with the firmware's managed station
+API and streams over `esp_http_client` (HTTPS via the built-in cert bundle) on a worker thread, so the GUI never
+blocks. The parsing/serialization (`http_util.c`: URL validation, `Name: Value` header parsing, the saved-network
+file format) is pure C and host-tested under ASan/UBSan with a 300k random-input fuzz (`tests/http_client/run.py`, in
+the native-tools CHECKS). Added to `firmware_api.c` in 2.6.0: the managed-STA surface `wlan_hal_start`,
+`wlan_hal_connect`, `wlan_hal_disconnect`, `wlan_hal_scan_cancellable`, `wlan_hal_get_connected_ap`,
+`wlan_hal_get_own_ip`, `wlan_hal_get_gw_ip`, `wlan_hal_get_own_mac`, `wlan_hal_last_fail_is_auth` (the HTTP client
+stack was already exported). Live connect/request behaviour still needs on-device acceptance.

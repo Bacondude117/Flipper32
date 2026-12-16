@@ -1,0 +1,14 @@
+App(
+    appid="http_client",
+    name="HTTP Client",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="http_client_app",
+    requires=["gui"],
+    stack_size=4 * 1024,
+    fap_category="Tools",
+    fap_version="1.0",
+    fap_icon="http_client_10px.png",
+    fap_description="Native on-device HTTP client over the firmware's Wi-Fi (no companion board). Pick a network, compose a request, view the response. HTTPS supported.",
+    fap_author="Flipper32 contributors",
+    sources=["*.c"],
+)
