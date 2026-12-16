@@ -6,7 +6,7 @@
 #define FURI_ESP32_PROJECT_AUTHOR "by Bacondude117"
 #define FURI_ESP32_PROJECT_ORIGIN "based on Sor3nt's port"
 
-#define FURI_ESP32_VERSION      "2.4.0"
+#define FURI_ESP32_VERSION      "2.5.0"
 #define FURI_ESP32_VERSION_NAME "Revival"
 #define FURI_ESP32_VERSION_FULL FURI_ESP32_VERSION " - " FURI_ESP32_VERSION_NAME
 

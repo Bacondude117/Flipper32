@@ -125,3 +125,15 @@ added to `firmware_api.c` in 2.4.0 (`subghz_protocol_registry_get_by_name`,
 `name_generator_make_auto`, `elements_button_up`/`_down`/`_frame`, `path_concat`/`_extract_dirname`,
 `stream_write_string`/`_format`, `storage_sd_status`, `furi_hal_power_get_usb_voltage`/`_check_otg_fault`, and
 assorted notification sequences). No board gate.
+
+## New in 2.5.0: PMKID / Deauth Detector (original)
+
+| FAP | SD path | source | author | license |
+|---|---|---|---|---|
+| pmkid_detector | `apps/Misc/` | written for Flipper32 | Flipper32 contributors | MIT |
+
+Not a port: a native app built on the same survey-lease radio layer as Boot Sniffer. Its frame parser
+(`pmkid_engine.c`) is pure C and host-tested under ASan/UBSan with crafted beacons, deauth frames and EAPOL-Key M1
+frames, truncation of every prefix, a 200k random-frame fuzz, and a table-full case (`tests/pmkid/run.py`, in the
+native-tools CHECKS). It reuses the Wi-Fi promiscuous / survey symbols already exported for Boot Sniffer, so it adds
+no new `firmware_api.c` entries. On-device capture of a live PMKID still needs hardware acceptance.
