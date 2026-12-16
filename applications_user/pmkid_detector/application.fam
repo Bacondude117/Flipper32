@@ -1,0 +1,14 @@
+App(
+    appid="pmkid_detector",
+    name="PMKID Deauth Detector",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="pmkid_detector_app",
+    requires=["gui"],
+    stack_size=4 * 1024,
+    fap_category="Tools",
+    fap_version="1.0",
+    fap_icon="pmkid_10px.png",
+    fap_description="Listens on 2.4 GHz for WPA2 PMKIDs (EAPOL M1) and deauth/disassoc floods. Detection only, never transmits.",
+    fap_author="Flipper32 contributors",
+    sources=["*.c"],
+)
