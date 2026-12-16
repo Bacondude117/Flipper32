@@ -111,3 +111,17 @@ Notification sequences and note messages, `icon_animation_*`, `canvas_draw_glyph
 - **uart_terminal** — its RX/TX backend uses the modern `furi_hal_serial_*` API, which this firmware does not have. On the
   T-Embed CC1101 the UART pads (GPIO43/44) are the NRF24 CE/CSN lines, so a serial shim would have to take the whole
   external-UART lease chain and could collide with Sub-GHz/NRF24. Left out until it can be tested on hardware.
+
+## New in 2.4.0: Sub-GHz tools
+
+| FAP | SD path | source | author | license |
+|---|---|---|---|---|
+| subghz_bruteforcer | `apps/SubGhz/` | DarkFlippers flipperzero-subbrute | xMasterX, Derek Jamison et al. | MIT |
+| subghz_playlist_creator | `apps/SubGhz/` | xMasterX non_catalog_apps | coolerUA | MIT |
+
+Both use the already-exported Sub-GHz device, registry, receiver and `custom_btn` APIs plus GUI/notification helpers
+added to `firmware_api.c` in 2.4.0 (`subghz_protocol_registry_get_by_name`,
+`subghz_receiver_search_decoder_base_by_name`, `subghz_custom_btns_reset`, `file_browser_*`, `validator_is_file_*`,
+`name_generator_make_auto`, `elements_button_up`/`_down`/`_frame`, `path_concat`/`_extract_dirname`,
+`stream_write_string`/`_format`, `storage_sd_status`, `furi_hal_power_get_usb_voltage`/`_check_otg_fault`, and
+assorted notification sequences). No board gate.
