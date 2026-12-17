@@ -64,9 +64,6 @@ struct BleHid {
 };
 
 typedef struct {
-    bool initialized;
-    bool gap_registered;
-    bool gatts_registered;
     bool hidd_started;
     bool adv_data_pending;
     bool rand_addr_pending;
@@ -403,6 +400,16 @@ static void ble_hid_device_event_handler(
     }
 }
 
+/* GAP and GATTS have one callback each, and the serial profile and the BLE
+ * beacon install their own. Take them back every time HID starts. */
+static esp_err_t ble_hid_register_callbacks(void) {
+    esp_err_t err = esp_ble_gap_register_callback(ble_hid_gap_event_handler);
+    if(err != ESP_OK) {
+        return err;
+    }
+    return esp_ble_gatts_register_callback(esp_hidd_gatts_event_handler);
+}
+
 static esp_err_t ble_hid_stack_init_once(void) {
     esp_err_t err = ESP_OK;
 
@@ -413,13 +420,12 @@ static esp_err_t ble_hid_stack_init_once(void) {
         }
     }
 
-    ble_hid_lock_global();
-    if(ble_hid_state.initialized) {
-        ble_hid_unlock_global();
-        return ESP_OK;
+    /* Check the real stack state: the BT service tears the stack down (Wi-Fi on,
+     * BLE Spam, ...) without telling this module, so a remembered flag goes stale. */
+    if(esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_ENABLED &&
+       esp_bluedroid_get_status() == ESP_BLUEDROID_STATUS_ENABLED) {
+        return ble_hid_register_callbacks();
     }
-
-    ble_hid_unlock_global();
 
     err = nvs_flash_init();
     if((err == ESP_ERR_NVS_NO_FREE_PAGES) || (err == ESP_ERR_NVS_NEW_VERSION_FOUND)) {
@@ -457,30 +463,7 @@ static esp_err_t ble_hid_stack_init_once(void) {
         return err;
     }
 
-    ble_hid_lock_global();
-
-    if(!ble_hid_state.gap_registered) {
-        err = esp_ble_gap_register_callback(ble_hid_gap_event_handler);
-        if(err != ESP_OK) {
-            ble_hid_unlock_global();
-            return err;
-        }
-        ble_hid_state.gap_registered = true;
-    }
-
-    if(!ble_hid_state.gatts_registered) {
-        err = esp_ble_gatts_register_callback(esp_hidd_gatts_event_handler);
-        if(err != ESP_OK) {
-            ble_hid_unlock_global();
-            return err;
-        }
-        ble_hid_state.gatts_registered = true;
-    }
-
-    ble_hid_state.initialized = true;
-    ble_hid_unlock_global();
-
-    return ESP_OK;
+    return ble_hid_register_callbacks();
 }
 
 static esp_err_t ble_hid_apply_security_config(const BleHidConfig* config) {
@@ -1029,7 +1012,7 @@ bool ble_hid_is_active(void) {
 }
 
 bool ble_hid_remove_pairing(void) {
-    if(!ble_hid_state.initialized) {
+    if(esp_bluedroid_get_status() != ESP_BLUEDROID_STATUS_ENABLED) {
         return false;
     }
 

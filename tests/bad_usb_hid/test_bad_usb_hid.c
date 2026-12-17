@@ -9,8 +9,11 @@
  * Built with -fsanitize=address,undefined: a NULL dereference aborts the run. */
 #include "bad_usb_hid.h"
 
+#include <string.h>
+
 #include <ble_hid/ble_hid.h>
 #include <btshim.h>
+#include <wifi.h>
 
 /* ---- fakes ------------------------------------------------------------- */
 
@@ -26,6 +29,14 @@ static int record_opens, record_closes;
 static int profile_starts, profile_restores;
 static int status_cb_sets, status_cb_clears;
 static int keys_path_custom, keys_path_default;
+static bool fake_wifi_on, fake_bt_setting_on = true;
+static int wifi_disables, wifi_enables, stack_starts, adv_starts;
+/* Order of radio events, to check Wi-Fi is off before the BT stack starts. */
+static char events[16];
+static int n_events;
+static void ev(char c) {
+    if(n_events < (int)sizeof(events) - 1) events[n_events++] = c;
+}
 
 void* furi_record_open(const char* name) {
     (void)name;
@@ -45,7 +56,28 @@ void bt_disconnect(Bt* bt) {
 }
 bool bt_is_enabled(Bt* bt) {
     (void)bt;
-    return true;
+    return fake_bt_setting_on;
+}
+void bt_start_stack(Bt* bt) {
+    (void)bt;
+    stack_starts++;
+    ev('S');
+}
+bool wifi_is_enabled(Wifi* wifi) {
+    (void)wifi;
+    return fake_wifi_on;
+}
+void wifi_disable(Wifi* wifi) {
+    (void)wifi;
+    fake_wifi_on = false;
+    wifi_disables++;
+    ev('d');
+}
+void wifi_enable(Wifi* wifi) {
+    (void)wifi;
+    fake_wifi_on = true;
+    wifi_enables++;
+    ev('e');
 }
 void bt_keys_storage_set_storage_path(Bt* bt, const char* path) {
     (void)bt;
@@ -62,6 +94,7 @@ FuriHalBleProfileBase*
     (void)t;
     (void)params;
     profile_starts++;
+    ev('P');
     return fake_profile_start_fails ? NULL : (FuriHalBleProfileBase*)&fake_profile_obj;
 }
 bool bt_profile_restore_default(Bt* bt) {
@@ -89,6 +122,7 @@ const char* furi_hal_version_get_name_ptr(void) {
     return "Test";
 }
 bool furi_hal_bt_start_advertising(void) {
+    adv_starts++;
     return true;
 }
 
@@ -215,6 +249,11 @@ static void reset_counters(void) {
     profile_starts = profile_restores = 0;
     status_cb_sets = status_cb_clears = 0;
     keys_path_custom = keys_path_default = 0;
+    wifi_disables = wifi_enables = stack_starts = adv_starts = 0;
+    fake_wifi_on = false;
+    fake_bt_setting_on = true;
+    n_events = 0;
+    events[0] = '\0';
 }
 
 static int state_cb_calls;
@@ -255,6 +294,7 @@ static void test_ble_start_failure_teardown_is_safe(void) {
     CHECK(record_opens == record_closes, "BT record open/close balanced after failure");
     CHECK(state_cb_calls == 1 && state_cb_last == false, "UI told 'not connected'");
     CHECK(profile_restores == 0, "nothing to restore when the profile never started");
+    CHECK(keys_path_default == 1, "keys storage path restored after failure");
 }
 
 static void test_ble_success_then_deinit_restores_default(void) {
@@ -266,7 +306,7 @@ static void test_ble_success_then_deinit_restores_default(void) {
     run_worker_lifecycle(api, &inst);
 
     CHECK(inst != NULL, "BLE start returns an instance");
-    CHECK(record_opens == 1 && record_closes == 1, "BT record opened and closed once");
+    CHECK(record_opens == 2 && record_closes == 2, "BT and Wi-Fi records opened and closed once");
     CHECK(profile_restores == 1, "default BT profile restored on exit");
     CHECK(keys_path_custom == 1 && keys_path_default == 1, "keys storage path restored");
     CHECK(status_cb_sets == 1 && status_cb_clears == 1, "status callback set then cleared");
@@ -279,7 +319,56 @@ static void test_ble_deinit_null_directly(void) {
     CHECK(record_closes == 0, "deinit(NULL) touches nothing");
 }
 
+/* Wi-Fi on: the BT stack is down and the Bluetooth setting is off. */
+static void test_ble_with_wifi_on_pauses_and_resumes_wifi(void) {
+    const BadUsbHidApi* api = bad_usb_hid_get_interface(BadUsbHidInterfaceBle);
+    reset_counters();
+    fake_profile_start_fails = false;
+    fake_wifi_on = true;
+    fake_bt_setting_on = false;
+
+    void* inst = NULL;
+    run_worker_lifecycle(api, &inst);
+    events[n_events] = '\0';
+
+    CHECK(inst != NULL, "BLE starts while Wi-Fi was on");
+    CHECK(wifi_disables == 1 && wifi_enables == 1, "Wi-Fi paused then resumed");
+    CHECK(strcmp(events, "dSPe") == 0, "Wi-Fi off, stack up, profile, Wi-Fi back on");
+    CHECK(adv_starts >= 1, "advertises even with the Bluetooth setting off");
+    CHECK(fake_wifi_on, "Wi-Fi left as the user had it");
+    CHECK(record_opens == record_closes, "records balanced");
+}
+
+static void test_ble_failure_with_wifi_on_resumes_wifi(void) {
+    const BadUsbHidApi* api = bad_usb_hid_get_interface(BadUsbHidInterfaceBle);
+    reset_counters();
+    fake_profile_start_fails = true;
+    fake_wifi_on = true;
+
+    void* inst = (void*)1;
+    run_worker_lifecycle(api, &inst);
+
+    CHECK(inst == NULL, "failed start returns NULL");
+    CHECK(wifi_disables == 1 && wifi_enables == 1, "Wi-Fi resumed after a failed start");
+    CHECK(fake_wifi_on, "Wi-Fi back on");
+    CHECK(record_opens == record_closes, "records balanced");
+}
+
+static void test_ble_with_wifi_off_leaves_wifi_alone(void) {
+    const BadUsbHidApi* api = bad_usb_hid_get_interface(BadUsbHidInterfaceBle);
+    reset_counters();
+    fake_profile_start_fails = false;
+
+    run_worker_lifecycle(api, NULL);
+
+    CHECK(wifi_disables == 0 && wifi_enables == 0, "Wi-Fi untouched");
+    CHECK(stack_starts == 1, "BT stack start requested (no-op when running)");
+}
+
 int main(void) {
+    test_ble_with_wifi_on_pauses_and_resumes_wifi();
+    test_ble_failure_with_wifi_on_resumes_wifi();
+    test_ble_with_wifi_off_leaves_wifi_alone();
     test_ble_start_failure_teardown_is_safe();
     test_ble_success_then_deinit_restores_default();
     test_ble_deinit_null_directly();

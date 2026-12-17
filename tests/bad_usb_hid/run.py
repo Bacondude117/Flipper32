@@ -28,3 +28,15 @@ set_cb = src.index('bad_usb->hid->set_state_callback(bad_usb->hid_inst, bad_usb_
 guard = src.rindex('BadUsbHidInterfaceBle && !bad_usb->hid_inst', 0, ble_fail)
 assert usb_busy < guard < ble_fail < set_cb, 'BLE start failure guard missing or misplaced'
 print('BLE start-failure guard present in preload')
+
+# BLE HID stack (components/ble_hid/ble_hid.c): the BT service tears the stack
+# down without telling this module, and the serial profile replaces the GAP/GATTS
+# callbacks. Start-up must check the real stack state and re-register every time.
+hid = (ROOT / 'components' / 'ble_hid' / 'ble_hid.c').read_text(encoding='utf-8')
+assert 'ble_hid_state.initialized' not in hid, 'stale "initialized" flag is back'
+assert 'gap_registered' not in hid and 'gatts_registered' not in hid, 'register-once flags are back'
+init = hid[hid.index('static esp_err_t ble_hid_stack_init_once(void)'):]
+init = init[:init.index('\n}\n')]
+assert 'esp_bluedroid_get_status() == ESP_BLUEDROID_STATUS_ENABLED' in init
+assert init.count('return ble_hid_register_callbacks();') == 2, 'callbacks not re-registered on both paths'
+print('BLE HID stack start checks the live stack and re-registers callbacks')
