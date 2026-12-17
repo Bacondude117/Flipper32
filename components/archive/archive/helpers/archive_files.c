@@ -1,6 +1,7 @@
 #include "archive_files.h"
 #include "archive_apps.h"
 #include "archive_browser.h"
+#include "archive_text.h"
 
 #define TAG "Archive"
 
@@ -39,7 +40,7 @@ void archive_set_file_type(ArchiveFile_t* file, const char* path, bool is_folder
         } else {
             char tmp_extension[MAX_EXT_LEN];
             path_extract_extension(file->path, tmp_extension, MAX_EXT_LEN);
-            if((strcmp(tmp_extension, ".txt") == 0) || (strcmp(tmp_extension, ".md") == 0)) {
+            if(archive_is_text_extension(tmp_extension)) {
                 file->is_text_file = true;
             }
             file->type = ArchiveFileTypeUnknown;
