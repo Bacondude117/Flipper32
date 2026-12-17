@@ -277,7 +277,10 @@ void* hid_ble_init(BadUsbHidConfig* hid_cfg) {
 
 void hid_ble_deinit(void* inst) {
     BleHidInstance* ble_hid = inst;
-    furi_assert(ble_hid);
+    /* NULL when hid_ble_init() could not start the BLE HID profile. It has
+     * already closed the BT record and freed its state, so there is nothing to
+     * undo. furi_assert is compiled out in release builds, so check it here. */
+    if(!ble_hid) return;
 
     if(ble_hid->bt) {
         bt_set_status_changed_callback(ble_hid->bt, NULL, NULL);

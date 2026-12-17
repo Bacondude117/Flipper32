@@ -31,6 +31,7 @@ CHECKS = [
     'crash_record/run.py',
     'fw_ota_layout/run.py',
     'boot_sniffer/run.py',
+    'bad_usb_hid/run.py',
 ]
 
 

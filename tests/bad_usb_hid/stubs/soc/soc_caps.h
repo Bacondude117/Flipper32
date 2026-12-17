@@ -1,0 +1,2 @@
+#pragma once
+#define SOC_USB_OTG_SUPPORTED 1
