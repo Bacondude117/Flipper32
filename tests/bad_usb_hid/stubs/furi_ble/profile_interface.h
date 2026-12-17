@@ -1,0 +1,4 @@
+#pragma once
+typedef struct FuriHalBleProfileBase FuriHalBleProfileBase;
+typedef struct FuriHalBleProfileTemplate FuriHalBleProfileTemplate;
+typedef void* FuriHalBleProfileParams;

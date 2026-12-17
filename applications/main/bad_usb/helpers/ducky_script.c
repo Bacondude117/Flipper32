@@ -355,6 +355,12 @@ static bool ducky_script_preload(BadUsbScript* bad_usb, File* script_file) {
         ducky_error(bad_usb, "USB busy: close other USB use");
         return false;
     }
+    if(*bad_usb->interface == BadUsbHidInterfaceBle && !bad_usb->hid_inst) {
+        /* The BLE HID profile did not start: say so instead of waiting forever for a
+         * connection that cannot happen. */
+        ducky_error(bad_usb, "Bluetooth failed to start");
+        return false;
+    }
     bad_usb->hid->set_state_callback(bad_usb->hid_inst, bad_usb_hid_state_callback, bad_usb);
 
     storage_file_seek(script_file, 0, true);
