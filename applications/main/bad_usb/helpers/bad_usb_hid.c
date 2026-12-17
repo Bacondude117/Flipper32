@@ -2,6 +2,7 @@
 
 #include <ble_hid/ble_hid.h>
 #include <btshim.h>
+#include <wifi.h>
 #include <soc/soc_caps.h>
 #include <storage/storage.h>
 
@@ -189,6 +190,7 @@ typedef struct {
     HidStateCallback state_callback;
     void* callback_context;
     bool is_connected;
+    bool wifi_paused;
 } BleHidInstance;
 
 static void hid_ble_reverse_mac(uint8_t dst[GAP_MAC_ADDR_SIZE], const uint8_t src[GAP_MAC_ADDR_SIZE]) {
@@ -237,6 +239,14 @@ void hid_ble_adjust_config(BadUsbHidConfig* hid_cfg) {
     }
 }
 
+static void hid_ble_resume_wifi(BleHidInstance* ble_hid) {
+    if(!ble_hid->wifi_paused) return;
+    Wifi* wifi = furi_record_open(RECORD_WIFI);
+    wifi_enable(wifi);
+    furi_record_close(RECORD_WIFI);
+    ble_hid->wifi_paused = false;
+}
+
 void* hid_ble_init(BadUsbHidConfig* hid_cfg) {
     BleHidInstance* ble_hid = calloc(1, sizeof(BleHidInstance));
 
@@ -254,6 +264,20 @@ void* hid_ble_init(BadUsbHidConfig* hid_cfg) {
         hid_cfg->ble.bonding,
         hid_cfg->ble.pairing);
     ble_hid->bt = furi_record_open(RECORD_BT);
+
+    /* Wi-Fi and Bluetooth share the radio: turning Wi-Fi on shuts the BLE stack
+     * down and switches Bluetooth off. Pause Wi-Fi while the script is open, as
+     * nRF24 does, and turn it back on when it closes. */
+    Wifi* wifi = furi_record_open(RECORD_WIFI);
+    if(wifi_is_enabled(wifi)) {
+        FURI_LOG_I(TAG, "Pausing Wi-Fi for Bluetooth");
+        wifi_disable(wifi);
+        ble_hid->wifi_paused = true;
+    }
+    furi_record_close(RECORD_WIFI);
+    /* No-op when the stack is up; restarts it if another app stopped it. */
+    bt_start_stack(ble_hid->bt);
+
     bt_disconnect(ble_hid->bt);
 
     furi_delay_ms(200);
@@ -261,15 +285,17 @@ void* hid_ble_init(BadUsbHidConfig* hid_cfg) {
     ble_hid->profile = bt_profile_start(ble_hid->bt, ble_profile_hid_ext, &hid_cfg->ble);
     if(!ble_hid->profile) {
         FURI_LOG_E(TAG, "Failed to initialize BLE HID backend");
+        bt_keys_storage_set_default_path(ble_hid->bt);
         furi_record_close(RECORD_BT);
+        hid_ble_resume_wifi(ble_hid);
         free(ble_hid);
         return NULL;
     }
     FURI_LOG_I(TAG, "hid_ble_init profile started");
 
-    if(bt_is_enabled(ble_hid->bt)) {
-        furi_hal_bt_start_advertising();
-    }
+    /* Advertise even when the Bluetooth setting is off, like the stock Flipper:
+     * otherwise the host never sees the keyboard and the script waits forever. */
+    furi_hal_bt_start_advertising();
 
     bt_set_status_changed_callback(ble_hid->bt, hid_ble_connection_status_callback, ble_hid);
     return ble_hid;
@@ -290,6 +316,7 @@ void hid_ble_deinit(void* inst) {
         bt_profile_restore_default(ble_hid->bt);
         furi_record_close(RECORD_BT);
     }
+    hid_ble_resume_wifi(ble_hid);
 
     free(ble_hid);
 }
