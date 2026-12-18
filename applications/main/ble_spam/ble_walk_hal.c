@@ -11,6 +11,9 @@
 #include <string.h>
 
 #define TAG "BleWalkHal"
+
+/* bt_radio_claim() held between start and stop. */
+static bool s_radio_claimed = false;
 #define WALK_GATTC_APP_ID 0
 
 static BleWalkDevice s_devices[BLE_WALK_MAX_DEVICES];
@@ -234,6 +237,11 @@ bool ble_walk_hal_start(void) {
     ESP_LOGI(TAG, "Starting BLE Walk HAL...");
 
     Bt* bt = furi_record_open(RECORD_BT);
+    /* Pause Wi-Fi if it holds the radio; given back in the stop function. */
+    if(!s_radio_claimed) {
+        bt_radio_claim(bt);
+        s_radio_claimed = true;
+    }
     bt_stop_stack(bt);
     furi_record_close(RECORD_BT);
     furi_delay_ms(100);
@@ -330,6 +338,10 @@ void ble_walk_hal_stop(void) {
 
     Bt* bt = furi_record_open(RECORD_BT);
     bt_start_stack(bt);
+    if(s_radio_claimed) {
+        s_radio_claimed = false;
+        bt_radio_release(bt);
+    }
     furi_record_close(RECORD_BT);
 
     s_hal_started = false;

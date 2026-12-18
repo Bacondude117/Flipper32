@@ -581,10 +581,17 @@ build_for_target() {
     local API_FILE="$PROJECT_DIR/components/flipper_application/flipper_application/firmware_api.c"
     local NM="${TOOLCHAIN}-nm"
     "$NM" -u "$OUTPUT" 2>/dev/null | grep "^         U " | sed 's/^         U //' | sort -u > "$BUILD_DIR/undef_syms.txt"
-    # Informational only: the .fal is already produced; missing symbols are
-    # resolved by adding them to firmware_api.c (tools/add_symbol.py). Don't
-    # let a non-zero exit abort the build under `set -e`.
-    python3 "$PROJECT_DIR/tools/check_fap_symbols.py" "$API_FILE" "$BUILD_DIR/undef_syms.txt" || true
+    # Missing symbols are fixed by adding them to firmware_api.c
+    # (tools/add_symbol.py). An app with one cannot load on the device, so its
+    # build fails. Plugins (stack 0) may also use symbols their host app
+    # provides, so for them this stays informational.
+    if [ "${FAP_STACK_OVERRIDE:-}" = "0" ]; then
+        python3 "$PROJECT_DIR/tools/check_fap_symbols.py" "$API_FILE" "$BUILD_DIR/undef_syms.txt" || true
+    elif ! python3 "$PROJECT_DIR/tools/check_fap_symbols.py" "$API_FILE" "$BUILD_DIR/undef_syms.txt"; then
+        rm -f "$OUTPUT"
+        echo "  ✗ $OUTPUT would not load: export the symbols above" >&2
+        return 1
+    fi
 
     echo "  ✓ $OUTPUT ($SIZE bytes, $SECTIONS sections)"
 }

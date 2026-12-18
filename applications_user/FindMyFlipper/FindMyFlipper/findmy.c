@@ -155,7 +155,7 @@ if(battery_capacity > 0) {
     app->state.battery_level = battery_level;
 
     if(furi_hal_bt_extra_beacon_is_active()) {
-        furi_check(furi_hal_bt_extra_beacon_stop());
+        findmy_beacon_stop();
     }
     furi_check(
         furi_hal_bt_extra_beacon_set_data(state->data, findmy_state_data_size(state->tag_type)));
@@ -163,7 +163,7 @@ if(battery_capacity > 0) {
     findmy_state_save(state);
     furi_check(furi_hal_bt_extra_beacon_set_config(&state->config));
     if(state->beacon_active) {
-        furi_check(furi_hal_bt_extra_beacon_start());
+        findmy_beacon_start();
     }
 }
 

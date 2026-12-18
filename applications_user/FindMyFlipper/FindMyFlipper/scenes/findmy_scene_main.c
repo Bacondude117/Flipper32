@@ -29,12 +29,15 @@ bool findmy_scene_main_on_event(void *context, SceneManagerEvent event)
             findmy_toggle_beacon(app);
             break;
         case FindMyMainEventBackground:
+            if (!furi_hal_bt_extra_beacon_is_active() && !findmy_beacon_start())
+            {
+                /* Bluetooth is off (e.g. Wi-Fi on): stay here, shown inactive,
+                 * rather than leave with nothing broadcasting. */
+                findmy_main_update_active(app->findmy_main, false);
+                break;
+            }
             app->state.beacon_active = true;
             findmy_state_save(&app->state);
-            if (!furi_hal_bt_extra_beacon_is_active())
-            {
-                furi_check(furi_hal_bt_extra_beacon_start());
-            }
             view_dispatcher_stop(app->view_dispatcher);
             break;
         case FindMyMainEventConfig:
@@ -51,7 +54,7 @@ bool findmy_scene_main_on_event(void *context, SceneManagerEvent event)
             findmy_state_save(&app->state);
             if (furi_hal_bt_extra_beacon_is_active())
             {
-                furi_check(furi_hal_bt_extra_beacon_stop());
+                findmy_beacon_stop();
             }
             break;
         default:

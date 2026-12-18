@@ -96,10 +96,20 @@ bool findmy_state_load(FindMyState* out_state) {
     return state.beacon_active;
 }
 
+bool findmy_beacon_start(void) {
+    if(furi_hal_bt_extra_beacon_start()) return true;
+    FURI_LOG_W("FindMy", "Beacon did not start: Bluetooth is off (Wi-Fi on?)");
+    return false;
+}
+
+void findmy_beacon_stop(void) {
+    if(!furi_hal_bt_extra_beacon_stop()) FURI_LOG_W("FindMy", "Beacon did not stop");
+}
+
 void findmy_state_apply(FindMyState* state) {
     // This function applies initial state to the beacon (loaded values)
     if(furi_hal_bt_extra_beacon_is_active()) {
-        furi_check(furi_hal_bt_extra_beacon_stop());
+        findmy_beacon_stop();
     }
     furi_check(furi_hal_bt_extra_beacon_set_config(&state->config));
     findmy_update_payload_battery(state->data, state->battery_level, state->tag_type);
@@ -107,7 +117,7 @@ void findmy_state_apply(FindMyState* state) {
     furi_check(
         furi_hal_bt_extra_beacon_set_data(state->data, findmy_state_data_size(state->tag_type)));
     if(state->beacon_active) {
-        furi_check(furi_hal_bt_extra_beacon_start());
+        findmy_beacon_start();
     }
 }
 

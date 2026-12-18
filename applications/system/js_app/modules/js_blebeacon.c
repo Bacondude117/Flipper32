@@ -211,8 +211,10 @@ static void* js_blebeacon_create(struct mjs* mjs, mjs_val_t* object, JsModules* 
 static void js_blebeacon_destroy(void* inst) {
     JsBlebeaconInst* blebeacon = inst;
     if(!blebeacon->keep_alive) {
-        if(furi_hal_bt_extra_beacon_is_active()) {
-            furi_check(furi_hal_bt_extra_beacon_stop());
+        /* Restoring the previous beacon is best effort: it fails when Bluetooth
+         * went down meanwhile (Wi-Fi on), which must not reset the device. */
+        if(furi_hal_bt_extra_beacon_is_active() && !furi_hal_bt_extra_beacon_stop()) {
+            FURI_LOG_W("JsBlebeacon", "Beacon did not stop");
         }
         if(blebeacon->saved_prev_cfg && blebeacon->prev_cfg_set) {
             furi_check(furi_hal_bt_extra_beacon_set_config(&blebeacon->prev_cfg));
@@ -221,8 +223,8 @@ static void js_blebeacon_destroy(void* inst) {
             furi_check(
                 furi_hal_bt_extra_beacon_set_data(blebeacon->prev_data, blebeacon->prev_data_len));
         }
-        if(blebeacon->prev_active) {
-            furi_check(furi_hal_bt_extra_beacon_start());
+        if(blebeacon->prev_active && !furi_hal_bt_extra_beacon_start()) {
+            FURI_LOG_W("JsBlebeacon", "Previous beacon did not restart");
         }
     }
     free(blebeacon);

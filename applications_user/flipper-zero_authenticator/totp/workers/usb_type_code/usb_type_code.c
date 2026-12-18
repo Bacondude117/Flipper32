@@ -4,6 +4,7 @@
 #include <furi/core/thread.h>
 #include <furi/core/kernel.h>
 #include <furi/core/check.h>
+#include <furi/core/log.h>
 #include "../../services/convert/convert.h"
 #include "../../types/token_info.h"
 #include "../type_code_common.h"
@@ -19,11 +20,20 @@ struct TotpUsbTypeCodeWorkerContext {
     uint16_t initial_delay;
 };
 
+/* The port is taken as a lease, like Bad USB: a qFlipper session is paused and
+ * resumed, and the lease is refused (not forced) while USB is locked by RPC or
+ * leased to another feature. Upstream unlocked USB (taking it from RPC) and
+ * furi_check()ed the legacy config call, which resets the device on this port
+ * whenever qFlipper mode is on. */
+static const char totp_usb_owner[] = "TOTP";
+
 static void totp_type_code_worker_restore_usb_mode(TotpUsbTypeCodeWorkerContext* context) {
-    if(context->usb_mode_prev != NULL) {
-        furi_hal_usb_set_config(context->usb_mode_prev, NULL);
-        context->usb_mode_prev = NULL;
+    (void)furi_hal_usb_set_config_for_owner(totp_usb_owner, NULL, NULL); /* stop HID */
+    (void)furi_hal_usb_hid_release_for_owner(totp_usb_owner);
+    if(!furi_hal_usb_lease_release(totp_usb_owner, context->usb_mode_prev)) {
+        FURI_LOG_W("TOTP", "USB lease not released cleanly");
     }
+    context->usb_mode_prev = NULL;
 }
 
 static inline bool totp_type_code_worker_stop_requested() {
@@ -41,9 +51,16 @@ static bool hid_key_release(uint16_t button, void* context) {
 }
 
 static void totp_type_code_worker_type_code(TotpUsbTypeCodeWorkerContext* context) {
-    context->usb_mode_prev = furi_hal_usb_get_config();
-    furi_hal_usb_unlock();
-    furi_check(furi_hal_usb_set_config(&usb_hid, NULL) == true);
+    context->usb_mode_prev = NULL;
+    if(!furi_hal_usb_lease_acquire(totp_usb_owner, &context->usb_mode_prev)) {
+        FURI_LOG_W("TOTP", "USB is busy, not typing");
+        return;
+    }
+    if(!furi_hal_usb_set_config_for_owner(totp_usb_owner, &usb_hid, NULL)) {
+        FURI_LOG_W("TOTP", "USB HID did not start");
+        totp_type_code_worker_restore_usb_mode(context);
+        return;
+    }
     uint8_t i = 0;
     do {
         furi_delay_ms(500);

@@ -33,6 +33,8 @@ CHECKS = [
     'boot_sniffer/run.py',
     'bad_usb_hid/run.py',
     'archive_text/run.py',
+    'bt_radio_claim/run.py',
+    'app_handoffs/run.py',
 ]
 
 

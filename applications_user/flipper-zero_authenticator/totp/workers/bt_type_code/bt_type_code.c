@@ -110,7 +110,7 @@ void totp_bt_type_code_worker_start(
     FuriMutex* code_buffer_sync,
     AutomationKeyboardLayout keyboard_layout,
     uint16_t initial_delay) {
-    furi_check(context != NULL);
+    if(context == NULL) return; /* Bluetooth did not start */
     context->code_buffer = code_buffer;
     context->code_buffer_size = code_buffer_size;
     context->code_buffer_sync = code_buffer_sync;
@@ -125,7 +125,7 @@ void totp_bt_type_code_worker_start(
 }
 
 void totp_bt_type_code_worker_stop(TotpBtTypeCodeWorkerContext* context) {
-    furi_check(context != NULL);
+    if(context == NULL) return; /* Bluetooth did not start */
     furi_thread_flags_set(furi_thread_get_id(context->thread), TotpBtTypeCodeWorkerEventStop);
     furi_thread_join(context->thread);
     furi_thread_free(context->thread);
@@ -136,7 +136,7 @@ void totp_bt_type_code_worker_notify(
     TotpBtTypeCodeWorkerContext* context,
     TotpBtTypeCodeWorkerEvent event,
     uint8_t flags) {
-    furi_check(context != NULL);
+    if(context == NULL) return; /* Bluetooth did not start */
     context->flags = flags;
     furi_thread_flags_set(furi_thread_get_id(context->thread), event);
 }
@@ -167,7 +167,14 @@ TotpBtTypeCodeWorkerContext*
     BleProfileHidParams ble_params = {
         .device_name_prefix = device_prefix, .mac_xor = final_mac_xor};
     context->ble_hid_profile = bt_profile_start(context->bt, ble_profile_hid, &ble_params);
-    furi_check(context->ble_hid_profile);
+    if(context->ble_hid_profile == NULL) {
+        /* Upstream reset the device here. Callers treat NULL as "no BadBT". */
+        FURI_LOG_E(LOGGING_TAG, "Bluetooth HID profile did not start");
+        bt_keys_storage_set_default_path(context->bt);
+        furi_record_close(RECORD_BT);
+        free(context);
+        return NULL;
+    }
 
     furi_hal_bt_start_advertising();
 

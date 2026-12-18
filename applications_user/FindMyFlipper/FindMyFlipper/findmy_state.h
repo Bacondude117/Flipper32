@@ -38,6 +38,11 @@ bool findmy_state_load(FindMyState* out_state);
 
 void findmy_state_apply(FindMyState* state);
 
+/* Start/stop the beacon without resetting the device on failure. Starting fails
+ * while Bluetooth is off, for example with Wi-Fi on. */
+bool findmy_beacon_start(void);
+void findmy_beacon_stop(void);
+
 void findmy_state_sync_config(FindMyState* state);
 
 void findmy_state_save(FindMyState* state);
