@@ -176,6 +176,12 @@ static Bt* bt_alloc(void) {
 
     bt->pin = 0;
 
+    bt->radio_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
+    bt->radio = (BtRadioClaimState){0};
+    bt->profile_claim = false;
+    bt->radio_handover_cb = NULL;
+    bt->radio_handover_ctx = NULL;
+
     return bt;
 }
 
@@ -667,12 +673,44 @@ static void bt_init_keys_settings(Bt* bt) {
 
 /* ---- Public API (bt_api.c equivalent) ---- */
 
-FuriHalBleProfileBase* bt_profile_start(
+void bt_set_radio_handover_callback(Bt* bt, BtRadioHandoverCallback callback, void* context) {
+    furi_check(bt);
+    furi_check(furi_mutex_acquire(bt->radio_mutex, FuriWaitForever) == FuriStatusOk);
+    bt->radio_handover_cb = callback;
+    bt->radio_handover_ctx = context;
+    furi_mutex_release(bt->radio_mutex);
+}
+
+/* Runs on the caller's thread, never on the BT service thread: the handover
+ * callback waits on the Wi-Fi service, which in turn waits on this service. */
+bool bt_radio_claim(Bt* bt) {
+    furi_check(bt);
+    furi_check(furi_mutex_acquire(bt->radio_mutex, FuriWaitForever) == FuriStatusOk);
+    if(bt_radio_claim_take(&bt->radio) && bt->radio_handover_cb) {
+        bt->radio.wifi_paused = bt->radio_handover_cb(true, bt->radio_handover_ctx);
+        if(bt->radio.wifi_paused) FURI_LOG_I(TAG, "Wi-Fi paused for Bluetooth");
+    }
+    furi_mutex_release(bt->radio_mutex);
+
+    /* No-op when the stack is up; restarts it if Wi-Fi or an app stopped it. */
+    bt_start_stack(bt);
+    return esp_bluedroid_get_status() == ESP_BLUEDROID_STATUS_ENABLED;
+}
+
+void bt_radio_release(Bt* bt) {
+    furi_check(bt);
+    furi_check(furi_mutex_acquire(bt->radio_mutex, FuriWaitForever) == FuriStatusOk);
+    if(bt_radio_claim_give(&bt->radio) && bt->radio_handover_cb) {
+        FURI_LOG_I(TAG, "Resuming Wi-Fi");
+        bt->radio_handover_cb(false, bt->radio_handover_ctx);
+    }
+    furi_mutex_release(bt->radio_mutex);
+}
+
+static FuriHalBleProfileBase* bt_profile_start_internal(
     Bt* bt,
     const FuriHalBleProfileTemplate* profile_template,
     FuriHalBleProfileParams params) {
-    furi_check(bt);
-
     FuriHalBleProfileBase* profile_instance = NULL;
 
     BtMessage message = {
@@ -690,9 +728,39 @@ FuriHalBleProfileBase* bt_profile_start(
     return profile_instance;
 }
 
+FuriHalBleProfileBase* bt_profile_start(
+    Bt* bt,
+    const FuriHalBleProfileTemplate* profile_template,
+    FuriHalBleProfileParams params) {
+    furi_check(bt);
+
+    /* An app profile (HID, ...) needs the radio for as long as it runs: claim
+     * it once, until bt_profile_restore_default(). */
+    const bool claimed_now = !bt->profile_claim && profile_template != ble_profile_serial;
+    if(claimed_now) {
+        bt->profile_claim = true;
+        bt_radio_claim(bt);
+    }
+
+    FuriHalBleProfileBase* profile = bt_profile_start_internal(bt, profile_template, params);
+
+    if(!profile && claimed_now) {
+        /* Callers that see NULL do not restore the default profile. */
+        bt_profile_start_internal(bt, ble_profile_serial, NULL);
+        bt->profile_claim = false;
+        bt_radio_release(bt);
+    }
+    return profile;
+}
+
 bool bt_profile_restore_default(Bt* bt) {
+    furi_check(bt);
     /* Restore the serial profile (same as STM32) */
-    bt->current_profile = bt_profile_start(bt, ble_profile_serial, NULL);
+    bt->current_profile = bt_profile_start_internal(bt, ble_profile_serial, NULL);
+    if(bt->profile_claim) {
+        bt->profile_claim = false;
+        bt_radio_release(bt);
+    }
     return bt->current_profile != NULL;
 }
 

@@ -49,6 +49,8 @@ static bool s_hal_started = false;
  * stack so the ESP controller gets initialized, and must disable it again on
  * disconnect to honor the user's setting. */
 static bool s_bt_was_disabled = false;
+/* bt_radio_claim() held between cham_hal_start and cham_hal_stop. */
+static bool s_radio_claimed = false;
 
 static volatile bool s_scanning = false;
 static volatile bool s_dev_found = false;
@@ -278,11 +280,13 @@ static bool cham_hal_start(void) {
      * the controller takeover below dereferences an uninitialized controller
      * and crashes. */
     s_bt_was_disabled = !bt_is_enabled(bt);
-    if(s_bt_was_disabled) {
-        ESP_LOGI(TAG, "BT disabled in settings, force-starting stack first");
-        bt_start_stack(bt);
-        furi_delay_ms(300);
+    /* Pauses Wi-Fi if it holds the radio and brings the stack up through the
+     * service path (ble_serial does esp_bt_controller_init). */
+    if(!s_radio_claimed) {
+        bt_radio_claim(bt);
+        s_radio_claimed = true;
     }
+    if(s_bt_was_disabled) furi_delay_ms(300);
     bt_stop_stack(bt);
     furi_record_close(RECORD_BT);
     furi_delay_ms(100);
@@ -350,6 +354,10 @@ static void cham_hal_stop(void) {
         furi_delay_ms(200);
         bt_stop_stack(bt);
         s_bt_was_disabled = false;
+    }
+    if(s_radio_claimed) {
+        s_radio_claimed = false;
+        bt_radio_release(bt);
     }
     furi_record_close(RECORD_BT);
 

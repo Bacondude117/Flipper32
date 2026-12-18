@@ -11,6 +11,9 @@
 
 #define TAG "BleSpamHal"
 
+/* bt_radio_claim() held between start and stop. */
+static bool s_radio_claimed = false;
+
 static volatile bool s_adv_configured = false;
 static volatile bool s_advertising = false;
 static volatile bool s_rand_addr_pending = false;
@@ -56,6 +59,11 @@ bool ble_spam_hal_start(void) {
 
     // Stop btshim BLE stack
     Bt* bt = furi_record_open(RECORD_BT);
+    /* Pause Wi-Fi if it holds the radio; given back in the stop function. */
+    if(!s_radio_claimed) {
+        bt_radio_claim(bt);
+        s_radio_claimed = true;
+    }
     bt_stop_stack(bt);
     furi_record_close(RECORD_BT);
     furi_delay_ms(100);
@@ -147,6 +155,10 @@ void ble_spam_hal_stop(void) {
     // Restart btshim
     Bt* bt = furi_record_open(RECORD_BT);
     bt_start_stack(bt);
+    if(s_radio_claimed) {
+        s_radio_claimed = false;
+        bt_radio_release(bt);
+    }
     furi_record_close(RECORD_BT);
 
     ESP_LOGI(TAG, "BLE spam HAL stopped, btshim restored");

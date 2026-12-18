@@ -226,6 +226,20 @@ void wifi_mark_connected(Wifi* wifi, const char* ssid) {
 
 /* ---- Service main ---- */
 
+/* BT service hook: an app needs the BLE radio (Bad USB over Bluetooth, BLE
+ * Spam, ...). Runs on that app's thread and goes through the normal service
+ * messages, so the switch persists exactly like the lock-menu toggle. */
+static bool wifi_bt_radio_handover(bool claim, void* context) {
+    Wifi* wifi = context;
+    if(claim) {
+        if(!wifi_is_enabled(wifi)) return false;
+        wifi_disable(wifi);
+        return true;
+    }
+    wifi_enable(wifi);
+    return false;
+}
+
 int32_t wifi_srv(void* p) {
     UNUSED(p);
     Wifi* wifi = calloc(1, sizeof(Wifi));
@@ -236,6 +250,10 @@ int32_t wifi_srv(void* p) {
     memset(&wifi->settings, 0, sizeof(wifi->settings));
     wifi->enabled_flag = false;
     furi_record_create(RECORD_WIFI, wifi);
+
+    Bt* bt = furi_record_open(RECORD_BT);
+    bt_set_radio_handover_callback(bt, wifi_bt_radio_handover, wifi);
+    furi_record_close(RECORD_BT);
 
     /* Statusbar-Icon + Poll-Timer registrieren. */
     wifi->gui = furi_record_open(RECORD_GUI);

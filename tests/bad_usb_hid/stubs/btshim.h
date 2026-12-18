@@ -6,7 +6,6 @@ typedef enum { BtStatusUnavailable, BtStatusOff, BtStatusAdvertising, BtStatusCo
 typedef void (*BtStatusChangedCallback)(BtStatus status, void* context);
 void bt_disconnect(Bt* bt);
 bool bt_is_enabled(Bt* bt);
-void bt_start_stack(Bt* bt);
 void bt_keys_storage_set_storage_path(Bt* bt, const char* path);
 void bt_keys_storage_set_default_path(Bt* bt);
 FuriHalBleProfileBase* bt_profile_start(Bt* bt, const FuriHalBleProfileTemplate* t, FuriHalBleProfileParams params);

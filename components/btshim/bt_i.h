@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "bt_radio_claim.h"
 #include "btshim.h"
 
 #include <furi.h>
@@ -92,6 +93,14 @@ struct Bt {
     void* status_changed_ctx;
     uint32_t pin;
     bool suppress_pin_screen;
+
+    /* Apps holding the BLE radio (bt_radio_claim). Wi-Fi registers the
+     * handover callback that pauses and resumes it. */
+    FuriMutex* radio_mutex;
+    BtRadioClaimState radio;
+    bool profile_claim;
+    BtRadioHandoverCallback radio_handover_cb;
+    void* radio_handover_ctx;
 
     /* Intermediate RX buffer: GATTS callback writes here (non-blocking),
      * dedicated feeder thread drains into RPC session (can block safely). */

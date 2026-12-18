@@ -28,7 +28,15 @@ fi
 if [ $# -gt 0 ]; then APPS=("$@"); else
     APPS=()
     for d in "$ROOT"/applications_user/*/; do
-        [ -f "$d/application.fam" ] && APPS+=("$(basename "$d")")
+        if [ -f "$d/application.fam" ]; then
+            APPS+=("$(basename "$d")")
+        else
+            # Repos that keep the app one folder down (FindMyFlipper/FindMyFlipper,
+            # flipper-zero_authenticator/totp). Skipping them shipped stale .faps.
+            for n in "$d"*/application.fam; do
+                [ -f "$n" ] && APPS+=("$(basename "$d")/$(basename "$(dirname "$n")")")
+            done
+        fi
     done
 fi
 
@@ -56,9 +64,9 @@ for app in "${APPS[@]}"; do
     [ -z "$appid" ] && appid="$app"
     rm -f "$OUT/$appid.fap"
     rm -rf "$OUT/${appid}_assets"
-    if ! "$ROOT/buildFap.sh" "$dir" > "$LOGS/$app.log" 2>&1 || [ ! -f "$OUT/$appid.fap" ]; then
-        echo "FAIL $app (log: build_t_embed/sd_apps_logs/$app.log)"
-        grep -m3 -E "error|Error" "$LOGS/$app.log" | sed 's/^/  /'
+    if ! "$ROOT/buildFap.sh" "$dir" > "$LOGS/${app//\//_}.log" 2>&1 || [ ! -f "$OUT/$appid.fap" ]; then
+        echo "FAIL $app (log: build_t_embed/sd_apps_logs/${app//\//_}.log)"
+        grep -m3 -E "error|Error" "$LOGS/${app//\//_}.log" | sed 's/^/  /'
         failed+=("$app")
         continue
     fi

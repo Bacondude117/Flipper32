@@ -58,6 +58,23 @@ bool bt_profile_restore_default(Bt* bt);
  */
 void bt_disconnect(Bt* bt);
 
+/** Called with claim=true when an app needs the BLE radio: free it (turn Wi-Fi
+ *  off) and return true if something was paused. Called with claim=false to
+ *  undo that once the last app has released the radio. */
+typedef bool (*BtRadioHandoverCallback)(bool claim, void* context);
+
+/** Set by the Wi-Fi service; see BtRadioHandoverCallback. */
+void bt_set_radio_handover_callback(Bt* bt, BtRadioHandoverCallback callback, void* context);
+
+/** Make sure the BLE stack is running for this app, pausing Wi-Fi if it holds
+ *  the radio. Every call must be paired with bt_radio_release().
+ *  bt_profile_start() does this itself for non-default profiles.
+ *  @return true if the BLE stack is running */
+bool bt_radio_claim(Bt* bt);
+
+/** Undo bt_radio_claim(). Wi-Fi comes back on after the last release. */
+void bt_radio_release(Bt* bt);
+
 /** Recalculate Bluetooth and BLE Beacon status-bar visibility. */
 void bt_statusbar_refresh(void);
 
