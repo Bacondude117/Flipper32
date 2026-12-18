@@ -99,6 +99,13 @@ jobs:
           source ~/esp/esp-idf/export.sh
           bash ./build.sh --board ${{ matrix.board.script_key }} --build-only
 
+      - name: Check for driver conflicts that abort at boot
+        # ESP-IDF aborts before the display starts if a legacy driver and its
+        # replacement are both linked (2.2.0-2.3.4 shipped this way).
+        run: |
+          source ~/esp/esp-idf/export.sh
+          python3 tools/check_driver_conflicts.py ${{ matrix.board.build_dir }}/furi_esp32.elf
+
       - name: Build SD card apps
         # Every app in applications_user/, built against this firmware, so the
         # SD card in a release always matches it. Also catches apps that no
