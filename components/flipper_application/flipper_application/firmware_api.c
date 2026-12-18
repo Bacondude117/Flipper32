@@ -39,7 +39,8 @@
 #include <driver/ledc.h>
 #include <esp_adc/adc_oneshot.h>
 #include <driver/spi_master.h>
-#include <driver/i2c_master.h>
+/* Not driver/i2c_master.h: the firmware uses the legacy I2C driver, and linking
+ * the new one as well makes ESP-IDF abort at boot (tools/check_driver_conflicts.py). */
 #include <driver/rmt_tx.h>
 #include <driver/rmt_rx.h>
 #include <driver/rmt_encoder.h>
@@ -532,7 +533,6 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x1adbbd68, .address = (uint32_t)subghz_environment_set_alutech_at_4n_rainbow_table_file_name }, /* subghz_environment_set_alutech_at_4n_rainbow_table_file_name */
     { .hash = 0x1af7372b, .address = (uint32_t)flipper_application_free }, /* flipper_application_free */
     { .hash = 0x1b4bc594, .address = (uint32_t)vfprintf }, /* vfprintf */
-    { .hash = 0x1b4d63f0, .address = (uint32_t)i2c_master_receive }, /* i2c_master_receive */
     { .hash = 0x1b855d58, .address = (uint32_t)setjmp }, /* setjmp */
     { .hash = 0x1b933a44, .address = (uint32_t)esp_netif_get_ip_info }, /* esp_netif_get_ip_info */
     { .hash = 0x1b969e67, .address = (uint32_t)mbedtls_ssl_handshake }, /* mbedtls_ssl_handshake */
@@ -613,7 +613,6 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x2a542d82, .address = (uint32_t)furi_hal_infrared_save_tx_output }, /* furi_hal_infrared_save_tx_output */
     { .hash = 0x2aaa426e, .address = (uint32_t)text_input_set_result_callback }, /* text_input_set_result_callback */
     { .hash = 0x2ad352a8, .address = (uint32_t)variable_item_list_set_enter_callback }, /* variable_item_list_set_enter_callback */
-    { .hash = 0x2ade706e, .address = (uint32_t)i2c_master_bus_add_device }, /* i2c_master_bus_add_device */
     { .hash = 0x2b03fe22, .address = (uint32_t)view_dispatcher_set_event_callback_context }, /* view_dispatcher_set_event_callback_context */
     { .hash = 0x2b1cfae1, .address = (uint32_t)name_generator_make_auto }, /* name_generator_make_auto */
     { .hash = 0x2b2da690, .address = (uint32_t)furi_hal_usb_composite_install_for_owner }, /* furi_hal_usb_composite_install_for_owner */
@@ -718,7 +717,6 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x420dff73, .address = (uint32_t)mf_classic_poller_sync_auth }, /* mf_classic_poller_sync_auth */
     { .hash = 0x42170b5d, .address = (uint32_t)mf_classic_poller_sync_read }, /* mf_classic_poller_sync_read */
     { .hash = 0x42200e72, .address = (uint32_t)popup_get_view }, /* popup_get_view */
-    { .hash = 0x4230833f, .address = (uint32_t)i2c_master_transmit }, /* i2c_master_transmit */
     { .hash = 0x42714df3, .address = (uint32_t)furi_hal_power_get_battery_full_capacity }, /* furi_hal_power_get_battery_full_capacity */
     { .hash = 0x4274f145, .address = (uint32_t)dialog_ex_set_left_button_text }, /* dialog_ex_set_left_button_text */
     { .hash = 0x4288e0a0, .address = (uint32_t)furi_hal_subghz_get_rssi }, /* furi_hal_subghz_get_rssi */
@@ -844,7 +842,6 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x5d415ec6, .address = (uint32_t)&message_blink_start_10 }, /* message_blink_start_10 */
     { .hash = 0x5d5c8208, .address = (uint32_t)furi_delay_ms }, /* furi_delay_ms */
     { .hash = 0x5d5c8310, .address = (uint32_t)furi_delay_us }, /* furi_delay_us */
-    { .hash = 0x5db55da5, .address = (uint32_t)i2c_master_probe }, /* i2c_master_probe */
     { .hash = 0x5dd98f20, .address = (uint32_t)subghz_environment_load_keystore }, /* subghz_environment_load_keystore */
     { .hash = 0x5e9fe0fe, .address = (uint32_t)&message_blink_stop }, /* message_blink_stop */
     { .hash = 0x5ee6ee82, .address = (uint32_t)furi_hal_speaker_write_pcm }, /* furi_hal_speaker_write_pcm */
@@ -939,7 +936,6 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x6f99cafc, .address = (uint32_t)pipe_send }, /* pipe_send */
     { .hash = 0x70203cc0, .address = (uint32_t)furi_hal_gpio_remove_int_callback }, /* furi_hal_gpio_remove_int_callback */
     { .hash = 0x705e0bad, .address = (uint32_t)furi_mutex_release }, /* furi_mutex_release */
-    { .hash = 0x707b41cb, .address = (uint32_t)i2c_del_master_bus }, /* i2c_del_master_bus */
     { .hash = 0x70b6c701, .address = (uint32_t)mjs_array_del }, /* mjs_array_del */
     { .hash = 0x70b6d3cc, .address = (uint32_t)mjs_array_get }, /* mjs_array_get */
     { .hash = 0x70b706d8, .address = (uint32_t)mjs_array_set }, /* mjs_array_set */
@@ -1290,7 +1286,6 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xb0cf7811, .address = (uint32_t)&I_RFIDDolphinReceive_97x61 }, /* I_RFIDDolphinReceive_97x61 */
     { .hash = 0xb11d55e2, .address = (uint32_t)furi_hal_random_init }, /* furi_hal_random_init */
     { .hash = 0xb12ba139, .address = (uint32_t)flipper_format_file_open_existing }, /* flipper_format_file_open_existing */
-    { .hash = 0xb15211a1, .address = (uint32_t)i2c_master_transmit_receive }, /* i2c_master_transmit_receive */
     { .hash = 0xb15957f1, .address = (uint32_t)subghz_protocol_registry_get_by_index }, /* subghz_protocol_registry_get_by_index */
     { .hash = 0xb164fc6d, .address = (uint32_t)ledc_set_duty }, /* ledc_set_duty */
     { .hash = 0xb1660675, .address = (uint32_t)ledc_set_freq }, /* ledc_set_freq */
@@ -1498,7 +1493,6 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xd3ee8433, .address = (uint32_t)view_dispatcher_switch_to_view }, /* view_dispatcher_switch_to_view */
     { .hash = 0xd436bfc1, .address = (uint32_t)mf_classic_block_to_value }, /* mf_classic_block_to_value */
     { .hash = 0xd4aa49a0, .address = (uint32_t)manchester_advance }, /* manchester_advance */
-    { .hash = 0xd4d1de24, .address = (uint32_t)i2c_master_bus_rm_device }, /* i2c_master_bus_rm_device */
     { .hash = 0xd51ac80e, .address = (uint32_t)bit_buffer_set_byte_with_parity }, /* bit_buffer_set_byte_with_parity */
     { .hash = 0xd51eed4c, .address = (uint32_t)datetime_get_days_per_month }, /* datetime_get_days_per_month */
     { .hash = 0xd551b8be, .address = (uint32_t)i2s_channel_disable }, /* i2s_channel_disable */
@@ -1531,7 +1525,6 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xdb0002bc, .address = (uint32_t)mbedtls_ssl_conf_authmode }, /* mbedtls_ssl_conf_authmode */
     { .hash = 0xdb02a5b6, .address = (uint32_t)canvas_string_width }, /* canvas_string_width */
     { .hash = 0xdb5521e7, .address = (uint32_t)&sequence_blink_cyan_100 }, /* sequence_blink_cyan_100 */
-    { .hash = 0xdb728540, .address = (uint32_t)i2c_new_master_bus }, /* i2c_new_master_bus */
     { .hash = 0xdba0969e, .address = (uint32_t)furi_hal_shared_pins_release }, /* furi_hal_shared_pins_release */
     { .hash = 0xdbbbe852, .address = (uint32_t)popup_disable_timeout }, /* popup_disable_timeout */
     { .hash = 0xdbe8fe93, .address = (uint32_t)flipper_format_key_exist }, /* flipper_format_key_exist */
