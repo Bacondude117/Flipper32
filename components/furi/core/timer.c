@@ -3,7 +3,7 @@
 #include "kernel.h"
 
 #include <freertos/FreeRTOS.h>
-#include <freertos/event_groups.h>
+#include <freertos/semphr.h>
 #include <freertos/timers.h>
 
 struct FuriTimer {
@@ -15,8 +15,6 @@ struct FuriTimer {
 // IMPORTANT: container MUST be the FIRST struct member
 static_assert(offsetof(FuriTimer, container) == 0);
 
-#define TIMER_DELETED_EVENT (1U << 0)
-
 static void furi_timer_callback(TimerHandle_t hTimer) {
     FuriTimer* instance = pvTimerGetTimerID(hTimer);
     furi_check(instance);
@@ -27,12 +25,9 @@ static void furi_timer_flush_epilogue(void* context, uint32_t arg) {
     furi_assert(context);
     UNUSED(arg);
 
-    EventGroupHandle_t hEvent = context;
-
-    // See https://github.com/FreeRTOS/FreeRTOS-Kernel/issues/1142
-    vTaskSuspendAll();
-    xEventGroupSetBits(hEvent, TIMER_DELETED_EVENT);
-    (void)xTaskResumeAll();
+    // The queue lock serializes the give and take across cores. Once the
+    // caller takes the semaphore, the timer task no longer accesses it.
+    furi_check(xSemaphoreGive((SemaphoreHandle_t)context) == pdTRUE);
 }
 
 FuriTimer* furi_timer_alloc(FuriTimerCallback func, FuriTimerType type, void* context) {
@@ -65,15 +60,14 @@ void furi_timer_free(FuriTimer* instance) {
 }
 
 void furi_timer_flush(void) {
-    StaticEventGroup_t event_container = {};
-    EventGroupHandle_t hEvent = xEventGroupCreateStatic(&event_container);
+    furi_check(xTaskGetCurrentTaskHandle() != xTimerGetTimerDaemonTaskHandle());
+    StaticSemaphore_t container;
+    SemaphoreHandle_t done = xSemaphoreCreateBinaryStatic(&container);
+    furi_check(done);
     furi_check(
-        xTimerPendFunctionCall(furi_timer_flush_epilogue, hEvent, 0, portMAX_DELAY) == pdPASS);
-
-    furi_check(
-        xEventGroupWaitBits(hEvent, TIMER_DELETED_EVENT, pdFALSE, pdTRUE, portMAX_DELAY) ==
-        TIMER_DELETED_EVENT);
-    vEventGroupDelete(hEvent);
+        xTimerPendFunctionCall(furi_timer_flush_epilogue, done, 0, portMAX_DELAY) == pdPASS);
+    furi_check(xSemaphoreTake(done, portMAX_DELAY) == pdTRUE);
+    vSemaphoreDelete(done);
 }
 
 FuriStatus furi_timer_start(FuriTimer* instance, uint32_t ticks) {

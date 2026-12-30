@@ -37,6 +37,15 @@ loop = bt[bt.index('/* ---- Service main loop ---- */'):]
 assert 'bt_radio_claim' not in loop and 'radio_handover_cb' not in loop
 
 wifi = (ROOT / 'components/wifi/wifi_service.c').read_text(encoding='utf-8')
+disable = body(wifi, 'static void wifi_do_disable(Wifi* wifi)')
+assert 'bt_start_stack(' not in disable and 'bt_set_settings(' not in disable, \
+    'turning Wi-Fi off must leave Bluetooth off unless explicitly requested'
+reload_keys = body(bt, 'static void bt_handle_reload_keys_settings(Bt* bt)')
+assert re.search(
+    r'bt_settings_load\(&bt->bt_settings\);\s*'
+    r'if\(bt->bt_settings.enabled && furi_hal_bt_is_available\(\)\)\s*\{'
+    r'[^}]*bt_start_application\(bt\);', reload_keys), \
+    'remounting storage must load the Bluetooth preference before starting BLE'
 assert 'bt_set_radio_handover_callback(bt, wifi_bt_radio_handover, wifi)' in wifi
 hand = body(wifi, 'static bool wifi_bt_radio_handover(bool claim, void* context)')
 assert 'wifi_disable(wifi)' in hand and 'wifi_enable(wifi)' in hand

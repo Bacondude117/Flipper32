@@ -560,11 +560,6 @@ static void bt_start_application(Bt* bt) {
     }
 }
 
-static void bt_load_settings(Bt* bt) {
-    bt_settings_load(&bt->bt_settings);
-    bt_apply_settings(bt);
-}
-
 static void bt_handle_get_settings(Bt* bt, BtMessage* message) {
     *message->data.settings = bt->bt_settings;
 }
@@ -576,9 +571,12 @@ static void bt_handle_set_settings(Bt* bt, BtMessage* message) {
 }
 
 static void bt_handle_reload_keys_settings(Bt* bt) {
-    bt_load_keys(bt);
-    bt_start_application(bt);
-    bt_load_settings(bt);
+    bt_settings_load(&bt->bt_settings);
+    if(bt->bt_settings.enabled && furi_hal_bt_is_available()) {
+        bt_load_keys(bt);
+        bt_start_application(bt);
+    }
+    bt_apply_settings(bt);
 }
 
 static void bt_handle_stop_stack(Bt* bt) {
@@ -660,12 +658,7 @@ static void bt_init_keys_settings(Bt* bt) {
     furi_pubsub_subscribe(storage_get_pubsub(storage), bt_storage_callback, bt);
 
     if(storage_sd_status(storage) != FSE_OK) {
-        FURI_LOG_D(TAG, "SD Card not ready, skipping settings");
-        /* Start the BLE application without loading keys or settings */
-        bt_start_application(bt);
-        /* Still load settings (from internal storage) */
-        bt_load_settings(bt);
-        return;
+        FURI_LOG_D(TAG, "SD card not ready, using internal Bluetooth settings");
     }
 
     bt_handle_reload_keys_settings(bt);

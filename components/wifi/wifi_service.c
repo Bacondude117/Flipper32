@@ -147,18 +147,7 @@ static void wifi_do_disable(Wifi* wifi) {
     wifi->enabled_flag = false;
     wifi_settings_save(&wifi->settings);
 
-    /* BT ist der Default-Funk: ohne aktives WiFi wieder einschalten (Radio ist
-     * jetzt frei). bt_start_stack ist idempotent; bt_set_settings persistiert +
-     * startet Advertising am nun laufenden Stack. */
-    Bt* bt = furi_record_open(RECORD_BT);
-    bt_start_stack(bt);
-    BtSettings bs;
-    bt_get_settings(bt, &bs);
-    if(!bs.enabled) {
-        bs.enabled = true;
-        bt_set_settings(bt, &bs);
-    }
-    furi_record_close(RECORD_BT);
+    /* Explicit Bluetooth requests bring up BLE after Wi-Fi releases the radio. */
 }
 
 static void wifi_do_mark_connected(Wifi* wifi, const char* ssid) {
